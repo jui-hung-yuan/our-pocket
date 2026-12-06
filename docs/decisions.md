@@ -431,3 +431,32 @@ Balances page shows cash, stocks and ETFs at cost. A trade without a class is he
 **Over:** a stored asset class per ISIN.
 **Why:** every real trade has a class and an ISIN never changes it; a table earns its place
 when a second source disagrees with the export.
+
+### D-037: The household sees every account; no row-level security
+*2026-12-06*
+
+**Chose:** both members import their own exports and see every account; `owner_person_id`
+stays as a label. Supersedes the row-level security planned in D-011.
+**Over:** each person seeing only their own and joint accounts.
+**Why:** that is how we want to use it, and per-person visibility would cost policies and
+tests for no one's benefit. Consent to import a member's accounts (Q6) is still asked.
+
+### D-038: Corrections may change any field and keep the original
+*2026-12-06*
+
+**Chose:** an entry's fields can be corrected while proofreading and after commit; each
+correction keeps the original value, who changed it and when. `raw.raw_row` is never touched.
+**Over:** correcting labels only (category, type, note), with wrong amounts fixed by a parser
+fix and re-import.
+**Why:** one wrong entry should cost one edit, not a reset. Keeping the original keeps every
+number traceable, and reconciliation shows corrected amounts as such. Corrections must survive
+a rebuild (D-027); undoing a whole batch waits until single edits prove too slow.
+
+### D-039: An account is stale after 14 days, shown in the app only
+*2026-12-06*
+
+**Chose:** an account whose last import is over 14 days old shows red in the app.
+**Over:** a scheduled reminder by email or push.
+**Why:** we import every two to four weeks, by hand; nothing runs unattended yet, so the app is
+where the reminder is seen. A scheduled reminder needs a host and comes with one.
+

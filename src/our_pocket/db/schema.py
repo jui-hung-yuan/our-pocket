@@ -98,8 +98,8 @@ def _created_at() -> Column[datetime]:
 
 
 # --- Who owns what -------------------------------------------------------------------
-# household_id / owner_person_id exist from day one so row-level security (V3) needs
-# no data migration, even though V1 has a single user.
+# household_id / owner_person_id exist from day one, even though V1 has a single user.
+# Every member sees every account (D-037); the owner is a label.
 
 # Used when no household is named; V1 has one.
 DEFAULT_HOUSEHOLD = "household"
