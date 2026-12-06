@@ -21,7 +21,7 @@ P3 (categorisation), P4 (subscription detection) and P5 (household Q&A agent) co
 ### User stories
 
 "I" is either of us: both members import their own exports and see every account
-([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security)).
+([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security-for-now)).
 A version's scope (§7) should trace to these; a plan item with no story needs one or goes.
 
 | # | As a household member, I want… | So that… | Version |
@@ -194,7 +194,7 @@ meaning as cash would close a cash gap: that settled Q1 ([D-026](docs/decisions.
 |---|---|---|
 | **V1: Trustworthy ledger** | §2 | Cash + positions chart from real data, reconciled to the broker |
 | **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); freshness per account, red after 14 days, in the app ([D-039](docs/decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)); batch history (every batch, any status); upload in the app, then one review of data and categories, older months accepted in bulk on a first import; entry corrections, original kept ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows); spending by category; managing categories; daily prices and net worth at market; zero-cost positions shown (a buy at no cost still holds shares); the By-account table split by asset class; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
-| **V3: Household + agent** | Both members import and see every account ([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security)); read-only MCP/SQL tools; a FastAPI service over the services once a second client (the agent) needs them ([D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later)); Q&A eval; subscriptions | "What did we spend on subscriptions in Q3?" |
+| **V3: Household + agent** | Both members import and see every account ([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security-for-now)); read-only MCP/SQL tools; a FastAPI service over the services once a second client (the agent) needs them ([D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later)); Q&A eval; subscriptions | "What did we spend on subscriptions in Q3?" |
 
 **V3 prerequisites and shape:**
 

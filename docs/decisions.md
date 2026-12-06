@@ -12,7 +12,7 @@ The data is small and transactional (thousands of rows a year), and row-level se
 inside the database rather than in prompts. BigQuery is a GCP-only warehouse built for scale this
 project doesn't have.
 
-*Row-level security superseded by D-037: every member sees every account.*
+*Row-level security deferred by D-037: every member sees every account for now.*
 
 ### D-002: V1 is CSV only
 *2026-11-19*
@@ -113,7 +113,7 @@ New entry types are expected as more institutions are added.
 V1 has one user, but adding ownership columns to a populated ledger later means a data migration.
 `owner_person_id = NULL` means a joint account. Row-level security policies come in V3.
 
-*Superseded by D-037: every member sees every account; no row-level security.*
+*Superseded by D-037: every member sees every account; no row-level security for now.*
 
 ### D-012: Raw rows stored losslessly as JSONB strings
 *2026-11-19*
@@ -438,7 +438,7 @@ Balances page shows cash, stocks and ETFs at cost. A trade without a class is he
 **Why:** every real trade has a class and an ISIN never changes it; a table earns its place
 when a second source disagrees with the export.
 
-### D-037: The household sees every account; no row-level security
+### D-037: The household sees every account; no row-level security for now
 *2026-12-06*
 
 **Chose:** both members import their own exports and see every account; `owner_person_id`
@@ -446,6 +446,8 @@ stays as a label. Supersedes the row-level security planned in D-011.
 **Over:** each person seeing only their own and joint accounts.
 **Why:** that is how we want to use it, and per-person visibility would cost policies and
 tests for no one's benefit. Consent to import a member's accounts (Q6) is still asked.
+Row-level security stays possible later (a member wanting a private account, or the V3 agent
+answering per person): `owner_person_id` and `household_id` are already on every account.
 
 ### D-038: Corrections may change any field and keep the original
 *2026-12-06*
