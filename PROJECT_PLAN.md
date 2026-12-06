@@ -14,9 +14,39 @@ is only as good as the ledger underneath.
 | # | Problem | User | Input | Output | Success check |
 |---|---|---|---|---|---|
 | **P1** | **Trustworthy ingestion of institution exports** | A household with accounts at German banks and brokers | Trade Republic transaction CSV, N26 CSV, each in whatever format version the institution ships that month | Typed, validated ledger rows (date, type, ISIN, quantity, price, amount, fee, tax, currency, FX), each traceable to its file and line | 100% field accuracy on synthetic ground truth; **0 unflagged errors** on planted perturbations; every unknown format refused at intake, never guessed; positions match the broker's own position list |
-| **P2** | **Ledger consolidation** | Same household | Ledger rows from all accounts | One ledger where moves between N26 spaces are flagged and overlapping exports don't double-count | Every planted space move flagged, nothing else; re-importing any export changes nothing; net worth never double-counts |
+| **P2** | **Ledger consolidation** | Same household | Ledger rows from all accounts | One ledger where space transfers between N26 spaces are flagged and overlapping exports don't double-count | Every planted space transfer flagged, nothing else; re-importing any export changes nothing; net worth never double-counts |
 
 P3 (categorisation), P4 (subscription detection) and P5 (household Q&A agent) come in V2 and V3.
+
+### User stories
+
+"I" is either of us: both members import their own exports and see every account
+([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security-for-now)).
+A version's scope (§7) should trace to these; a plan item with no story needs one or goes.
+
+| # | As a household member, I want… | So that… | Version |
+|---|---|---|---|
+| U1 | to import Trade Republic and N26 exports into one ledger | every account is in one place | V1 ✅ |
+| U2 | a file in a changed format refused, with the change named | a misread never reaches the ledger | V1 ✅ |
+| U3 | to see each flagged row next to its original line, then commit or reject the batch | nothing enters unreviewed | V1 ✅ |
+| U4 | to import overlapping exports | nothing counts twice | V1 ✅ |
+| U5 | space transfers kept apart from income and spending | spending isn't inflated | V1 ✅ (flagged) |
+| U6 | to check the ledger against the app's own cash and positions | I know it's right | V1 ✅ |
+| U7 | cash and positions over time, split by asset class | I see where the money sits | V1 ✅, V2 ✅ |
+| U8 | to see per account when it was last imported and how far its data goes, red after 14 days | the app reminds me to import, and I don't read a chart that stopped | V2 |
+| U9 | to see every batch, whatever its status, with its row counts | I can tell what came from where | V2 |
+| U10 | to upload an export in the app | I don't need the command line | V2 |
+| U11 | one review of each batch's new entries, showing per row whether it was read correctly and how sure its category is, the rows needing most attention first | every entry is seen once, in a few minutes a month; read errors block the import, unconfirmed categories don't | V2 |
+| U12 | on a first import, to review the latest months closely and commit older ones in bulk, their categories unreviewed | years of history don't have to be checked in one sitting | V2 |
+| U13 | to correct any field of an entry, before or after commit, keeping the original value | a mistake costs one edit, not a reset ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)) | V2 |
+| U14 | spending and income by category, per month, with how much is still unreviewed | I see where the money goes | V2 |
+| U15 | to add, rename, merge and remove categories, starting from a list we define | the categories fit how we think about money, and existing entries follow a change | V2 |
+| U16 | when removing a category still in use, to choose where its entries go, or leave them uncategorised | no entry silently loses its category | V2 |
+| U17 | net worth at market value, with gain or loss per position | I see what we own today, not what we paid | V2 |
+| U18 | to import comdirect exports | that account is in the ledger too | V2 |
+| U19 | as the builder: to know when an LLM categorises better than rules, and at what cost | I learn where GenAI earns its place | V2 |
+| U20 | a list of subscriptions with their yearly cost | I can cancel what we don't use | V3 |
+| U21 | to ask questions in plain language | I get answers the views don't show | V3 |
 
 ## 2. V1: Trustworthy ledger
 
@@ -24,7 +54,7 @@ P3 (categorisation), P4 (subscription detection) and P5 (household Q&A agent) co
 
 1. Trade Republic transaction CSV → ledger ✅
 2. N26 CSV → ledger, one account per space ✅
-3. Flag moves between N26 spaces (P2); legs aren't paired ([D-021](docs/decisions.md#d-021-flag-moves-between-n26-spaces-dont-pair-transfer-legs)) ✅
+3. Flag space transfers between N26 spaces (P2); legs aren't paired ([D-021](docs/decisions.md#d-021-flag-moves-between-n26-spaces-dont-pair-transfer-legs)) ✅
 4. Eval suites on synthetic data ✅; real-data reconciliation ✅, first run on own exports matched (§6)
 5. One chart: cash + positions over time, positions at cost ([D-031](docs/decisions.md#d-031-positions-in-the-chart-are-valued-at-cost-by-average-cost); daily prices are V2) ✅
 6. A review step for flagged batches: CLI, and the Review page ✅ (both in one local Streamlit app, `make app`, [D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later))
@@ -71,7 +101,7 @@ Two kinds of schema change, handled separately:
 
 - On intake, each file gets a **header fingerprint**: sha256 of the normalised column names *in order*
   plus the delimiter. BOM, case and surrounding whitespace don't count.
-- `etl/registry.py` maps fingerprints to a `Transformer` subclass that declares its institution,
+- `etl/registry.py` maps fingerprints to a `Parser` subclass that declares its institution,
   schema version and exact columns. Trade Republic's current export is
   `trade_republic.transactions_csv` **v1** (`TradeRepublicV1`). Code layout: [docs/architecture.md](docs/architecture.md).
 - **Unknown fingerprint → batch rejected at intake** with an `unknown_schema` flag that explains the
@@ -128,13 +158,13 @@ field correctly, and does it flag *every* row it can't trust? The guide's 20–5
 
 | Suite | Cases | Ground truth | Metric | Target |
 |---|---|---|---|---|
-| **Field accuracy** | Synthetic exports, 5 seeds × 14 months, both institutions; together every Trade Republic type the generator writes | Generator's own bookkeeping (holdings, cash, balances per space), not the parser's output | Field-level accuracy; positions and cash = generator's | 100% |
+| **Field accuracy** | Synthetic exports, 5 seeds × 14 months, both institutions; together every Trade Republic type the generator writes | Generator's own bookkeeping (positions, cash, balances per space), not the parser's output | Field-level accuracy; positions and cash = generator's | 100% |
 | **Perturbation (row level)** | ~50 planted defects: wrong sign, broken arithmetic, bad ISIN/IBAN, decimal comma, missing FX field, unknown type, duplicate id, … Every row flag the parsers can raise has one (tested) | Each defect's expected flag | **Unflagged errors**; false flags on the other rows of the file | 0 unflagged; 0 false flags |
 | **Blind spots** | Defects no row check can see (a deposit amount changed; shares and amount scaled together) | Asserted to pass unflagged, each naming what catches it instead | — | listed, not hidden |
 | **Schema drift (file level)** | Renamed, added, dropped and reordered columns; `;` and tab delimiters | Refused at intake, explanation names the change | Detection rate; explanation correct | 100% |
 | **Not drift** | BOM, header case and spaces, CRLF, other quoting, cp1252 | Read exactly like the clean file | Parsed rows equal | 100% |
 | **Idempotency** | Re-import, overlapping exports, out-of-order imports, the same rows re-saved as other bytes | Ledger row count, positions, cash | Ledger unchanged on re-import | exact |
-| **Space transfers (P2)** | Moves between N26 spaces, incl. one-legged moves from a member's space that isn't imported; external transfers and MoneyBeam | The moves the generator made | Rows typed `space_transfer_*` vs planted | exact |
+| **Space transfers (P2)** | Space transfers, incl. one-legged ones from a member's space that isn't imported; external transfers and MoneyBeam | The space transfers the generator made | Rows typed `space_transfer_*` vs planted | exact |
 | **Real-data reconciliation** (private) | Own exports | The cash balance and position list shown in the app, typed into a snapshot file | Position diff per ISIN; cash diff | 0 (results stay local) |
 
 The synthetic suites are pytest files in `tests/eval/`, so they run in `make check`
@@ -163,13 +193,13 @@ meaning as cash would close a cash gap: that settled Q1 ([D-026](docs/decisions.
 | Version | Scope | Payoff |
 |---|---|---|
 | **V1: Trustworthy ledger** | §2 | Cash + positions chart from real data, reconciled to the broker |
-| **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows); daily prices; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
-| **V3: Household + agent** | Row-level security; read-only MCP/SQL tools; a FastAPI service over the services once a second client (the agent) needs them ([D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later)); Q&A eval; subscriptions | "What did we spend on subscriptions in Q3?" |
+| **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); freshness per account, red after 14 days, in the app ([D-039](docs/decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)); batch history (every batch, any status); upload in the app, then one review of data and categories, older months accepted in bulk on a first import; entry corrections, original kept ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows); spending by category; managing categories; daily prices and net worth at market; zero-cost positions shown (a buy at no cost still holds shares); the By-account table split by asset class; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
+| **V3: Household + agent** | Both members import and see every account ([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security-for-now)); read-only MCP/SQL tools; a FastAPI service over the services once a second client (the agent) needs them ([D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later)); Q&A eval; subscriptions | "What did we spend on subscriptions in Q3?" |
 
 **V3 prerequisites and shape:**
 
 - Answers are only right if spending leaves out `space_transfer_*` rows (P2, V1) and rows are
-  categorised (V2); otherwise moves between N26 spaces count as spending.
+  categorised (V2); otherwise space transfers count as spending.
 - Each entry point (slash command, MCP server, Slack bot) is a thin `interfaces/` adapter over
   `LedgerService`; question-shaped methods added there (balance on a date, entries by account and
   period) become the agent's tools.

@@ -18,8 +18,8 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from our_pocket.etl.models import ParsedRow, RawRow
-from our_pocket.etl.transform.base import Transformer
-from our_pocket.etl.transform.validators import is_valid_iban, is_valid_isin
+from our_pocket.etl.parse.base import Parser
+from our_pocket.etl.parse.validators import is_valid_iban, is_valid_isin
 
 COLUMNS_V1: tuple[str, ...] = (
     "datetime",
@@ -102,14 +102,14 @@ def _sign(value: Decimal) -> int:
     return (value > 0) - (value < 0)
 
 
-class TradeRepublicV1(Transformer):
+class TradeRepublicV1(Parser):
     institution = "trade_republic"
     schema_name = "transactions_csv"
     schema_version = 1
     parser_version = "4"
     columns = COLUMNS_V1
 
-    def transform_row(self, raw: RawRow) -> ParsedRow:
+    def parse_row(self, raw: RawRow) -> ParsedRow:
         d = raw.data
         row = ParsedRow(raw.line_number)
         self.require(row, d, REQUIRED_ALWAYS, "empty")

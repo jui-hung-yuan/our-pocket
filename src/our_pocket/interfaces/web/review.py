@@ -21,7 +21,7 @@ def _decide(report: BatchReport) -> None:
     st.subheader("Decision")
     if report.errors:
         st.error(
-            f"{report.errors} error(s) block the commit: fix the source file and import it "
+            f"{report.errors} error(s) block the commit: fix the export and import it "
             "again, or reject the batch."
         )
     else:

@@ -19,7 +19,7 @@ typecheck:  ## mypy --strict on src/ and migrations/
 guard:  ## no real CSV/PDF exports among the files git would commit
 	uv run python scripts/guard_real_data.py --all
 
-boundaries:  ## layer rules: interfaces → services → etl → db; extract/transform pure
+boundaries:  ## layer rules: interfaces → services → etl → db; extract/parse pure
 	uv run pytest -q -m boundaries
 
 migrations:  ## migrations apply, match db/schema.py, and downgrade cleanly

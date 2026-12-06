@@ -1,6 +1,6 @@
-"""Which transformer reads which file: matched by header fingerprint.
+"""Which parser reads which file: matched by header fingerprint.
 
-Supporting a changed export format means registering a new Transformer subclass with
+Supporting a changed export schema means registering a new Parser subclass with
 a higher schema_version, never editing an existing one: old batches keep pointing at
 the schema version they were read with.
 """
@@ -8,27 +8,27 @@ the schema version they were read with.
 from collections.abc import Iterable, Iterator
 
 from our_pocket.etl.extract import FileSignature
-from our_pocket.etl.transform import N26V1, TradeRepublicV1, Transformer
+from our_pocket.etl.parse import N26V1, Parser, TradeRepublicV1
 
 
-class FormatRegistry:
-    def __init__(self, transformers: Iterable[Transformer]) -> None:
-        self._by_fingerprint: dict[str, Transformer] = {}
-        for transformer in transformers:
-            self.register(transformer)
+class SchemaRegistry:
+    def __init__(self, parsers: Iterable[Parser]) -> None:
+        self._by_fingerprint: dict[str, Parser] = {}
+        for parser in parsers:
+            self.register(parser)
 
-    def register(self, transformer: Transformer) -> None:
-        if transformer.fingerprint in self._by_fingerprint:
-            existing = self._by_fingerprint[transformer.fingerprint]
+    def register(self, parser: Parser) -> None:
+        if parser.fingerprint in self._by_fingerprint:
+            existing = self._by_fingerprint[parser.fingerprint]
             raise ValueError(
-                f"{type(transformer).__name__} has the same header as {type(existing).__name__}"
+                f"{type(parser).__name__} has the same header as {type(existing).__name__}"
             )
-        self._by_fingerprint[transformer.fingerprint] = transformer
+        self._by_fingerprint[parser.fingerprint] = parser
 
-    def __iter__(self) -> Iterator[Transformer]:
+    def __iter__(self) -> Iterator[Parser]:
         return iter(self._by_fingerprint.values())
 
-    def match(self, signature: FileSignature) -> Transformer | None:
+    def match(self, signature: FileSignature) -> Parser | None:
         return self._by_fingerprint.get(signature.header_fingerprint)
 
     def explain_mismatch(self, signature: FileSignature) -> str:
@@ -49,5 +49,5 @@ class FormatRegistry:
         return "; ".join(parts)
 
 
-def default_registry() -> FormatRegistry:
-    return FormatRegistry([TradeRepublicV1(), N26V1()])
+def default_registry() -> SchemaRegistry:
+    return SchemaRegistry([TradeRepublicV1(), N26V1()])

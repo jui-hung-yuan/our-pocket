@@ -82,7 +82,7 @@ def _app_view(export, **overrides) -> AppSnapshot:
         "account": "TR Depot",
         "as_of": LAST_DAY,
         "cash": export.cash.quantize(Decimal("0.01")),
-        "positions": dict(export.holdings),
+        "positions": dict(export.positions),
     }
     return AppSnapshot(**(fields | overrides))
 
@@ -91,7 +91,7 @@ def _app_view(export, **overrides) -> AppSnapshot:
 def test_ledger_matches_what_the_app_would_show(conn, committed):
     result = ReconciliationService(conn).reconcile(_app_view(committed))
     assert result.matches
-    assert [p.isin for p in result.positions] == sorted(committed.holdings)
+    assert [p.isin for p in result.positions] == sorted(committed.positions)
     assert result.cash.ledger.unverified_entries == 0
     assert not result.cash.matches_if_unverified_is_cash
 
@@ -110,13 +110,13 @@ def test_cash_gap_of_exactly_the_unverified_amounts_is_reported(
 
 @pytest.mark.db
 def test_positions_differing_either_way_are_reported(conn, committed):
-    held = dict(committed.holdings)
+    held = dict(committed.positions)
     dropped_isin, _ = held.popitem()
     held["XX0000000000"] = Decimal(3)
     result = ReconciliationService(conn).reconcile(_app_view(committed, positions=held))
     mismatched = {p.isin: (p.ledger, p.app) for p in result.positions if not p.matches}
     assert mismatched == {
-        dropped_isin: (committed.holdings[dropped_isin], None),
+        dropped_isin: (committed.positions[dropped_isin], None),
         "XX0000000000": (Decimal(0), Decimal(3)),
     }
 
@@ -132,7 +132,7 @@ def test_only_entries_up_to_the_snapshot_date_count(conn, committed):
     cash = sum(Decimal(r["amount"]) + Decimal(r["fee"] or 0) + Decimal(r["tax"] or 0) for r in upto)
     snapshot = _app_view(committed, as_of=as_of, cash=cash, positions=held)
     result = ReconciliationService(conn).reconcile(snapshot)
-    assert held and held != committed.holdings
+    assert held and held != committed.positions
     assert {p.isin: p.ledger for p in result.positions} == held
     assert result.cash.ledger.known == cash
     assert result.matches

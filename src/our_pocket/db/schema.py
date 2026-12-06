@@ -98,8 +98,8 @@ def _created_at() -> Column[datetime]:
 
 
 # --- Who owns what -------------------------------------------------------------------
-# household_id / owner_person_id exist from day one so row-level security (V3) needs
-# no data migration, even though V1 has a single user.
+# household_id / owner_person_id exist from day one, even though V1 has a single user.
+# Every member sees every account (D-037); the owner is a label.
 
 # Used when no household is named; V1 has one.
 DEFAULT_HOUSEHOLD = "household"
@@ -129,7 +129,7 @@ account = Table(
     metadata,
     _id(),
     Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
-    # NULL owner means a joint account, visible to the whole household.
+    # NULL owner means a joint account.
     Column("owner_person_id", BigInteger, ForeignKey("core.person.id")),
     Column("institution", Text, nullable=False),
     Column("name", Text, nullable=False, unique=True),

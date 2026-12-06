@@ -5,7 +5,7 @@ by hand. Extraction starts from the file's bytes.
 
 One Extractor per file *format* (CSV now; PDF later), not per institution: Trade
 Republic and N26 both export CSV and differ only in what the columns mean, which is
-the transformer's job.
+the parser's job.
 """
 
 from abc import ABC, abstractmethod

@@ -1,6 +1,6 @@
-"""ImportPipeline: Extract → identify format → Transform → Load (stage).
+"""ImportPipeline: Extract → identify schema → Parse → Load (stage).
 
-    bytes ─Extractor─▶ RawFile ─FormatRegistry─▶ Transformer ─▶ ParsedRows ─BatchStore─▶ batch
+    bytes ─Extractor─▶ RawFile ─SchemaRegistry─▶ Parser ─▶ ParsedRows ─BatchStore─▶ batch
 
 A file is one batch in one account. Committing is deliberately not part of `run`: a human
 reviews the flags first.
@@ -11,10 +11,10 @@ from pathlib import Path
 from sqlalchemy import Connection
 
 from our_pocket.etl.extract import CsvExtractor, Extractor, RawFile
-from our_pocket.etl.load import AccountRequired, BatchStore, UnknownFormat
+from our_pocket.etl.load import AccountRequired, BatchStore, UnknownSchema
 from our_pocket.etl.models import Account, Flag, ParsedRow
-from our_pocket.etl.registry import FormatRegistry, default_registry
-from our_pocket.etl.transform import Transformer
+from our_pocket.etl.parse import Parser
+from our_pocket.etl.registry import SchemaRegistry, default_registry
 
 
 class ImportPipeline:
@@ -23,7 +23,7 @@ class ImportPipeline:
         conn: Connection,
         *,
         extractor: Extractor | None = None,
-        registry: FormatRegistry | None = None,
+        registry: SchemaRegistry | None = None,
     ) -> None:
         self.extractor = extractor or CsvExtractor()
         self.registry = registry or default_registry()
@@ -35,32 +35,31 @@ class ImportPipeline:
     def run(self, content: bytes, file_name: str, account: Account | None = None) -> int:
         """Stage one file into `account`. Returns the batch id; never touches the ledger."""
         raw_file = self.extractor.extract(content, file_name)  # E
-        transformer = self.registry.match(raw_file.signature)
-        if transformer is None:
+        parser = self.registry.match(raw_file.signature)
+        if parser is None:
             explanation = self.registry.explain_mismatch(raw_file.signature)
             if account is None:
-                raise UnknownFormat(explanation)
-            self.store.ensure_not_loaded(account, raw_file)
+                raise UnknownSchema(explanation)
+            self.store.ensure_not_imported(account, raw_file)
             flag = Flag("unknown_schema", "error", explanation)
             return self.store.reject_at_intake(account, raw_file, flag)
         if account is None:
-            raise AccountRequired(f"{transformer.schema_id} files need an account to import into")
-        return self._stage_into(account, raw_file, transformer)
+            raise AccountRequired(f"{parser.schema_id} files need an account to import into")
+        return self._stage_into(account, raw_file, parser)
 
-    def _stage_into(self, account: Account, raw_file: RawFile, transformer: Transformer) -> int:
-        self.store.ensure_not_loaded(account, raw_file)
-        if transformer.institution != account.institution:
+    def _stage_into(self, account: Account, raw_file: RawFile, parser: Parser) -> int:
+        self.store.ensure_not_imported(account, raw_file)
+        if parser.institution != account.institution:
             flag = Flag(
                 "institution_mismatch",
                 "error",
-                f"file is {transformer.institution}, "
-                f"account {account.name!r} is {account.institution}",
+                f"file is {parser.institution}, account {account.name!r} is {account.institution}",
             )
             return self.store.reject_at_intake(account, raw_file, flag)
-        parsed = transformer.transform(raw_file.rows)  # T
-        if transformer.account_column is not None:
-            self._flag_other_accounts(account, raw_file, transformer.account_column, parsed)
-        return self.store.stage(account, raw_file, transformer, parsed)  # L
+        parsed = parser.parse(raw_file.rows)  # P
+        if parser.account_column is not None:
+            self._flag_other_accounts(account, raw_file, parser.account_column, parsed)
+        return self.store.stage(account, raw_file, parser, parsed)  # L
 
     def _flag_other_accounts(
         self, account: Account, raw_file: RawFile, account_column: str, parsed: list[ParsedRow]

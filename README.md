@@ -6,7 +6,7 @@ unvalidated, and every number traces back to its file and line.
 Every bank exports its own CSV, and a quiet change to one breaks whatever was built on it.
 our-pocket reads Trade Republic and N26 exports into one Postgres ledger: an unknown format is
 refused, an odd row is flagged for review, and the result is checked against the apps' own
-balances. A local app shows cash and positions over time and the review of each import.
+balances. A local app shows cash and positions over time and the review of each batch.
 
 Status: V1 done. Next: categorisation and daily prices (V2).
 
@@ -76,7 +76,7 @@ the tests. CI runs the same command. Details: [docs/checks.md](docs/checks.md).
 
 ```text
 src/our_pocket/
-  etl/          extract/ → registry → transform/ → load/, wired by ImportPipeline
+  etl/          extract/ → registry → parse/ → load/, wired by ImportPipeline
   services/     AccountService, LedgerService: the API interfaces call
   interfaces/   cli.py, web/ (the Streamlit app)
   db/           schema.py: all tables

@@ -3,7 +3,7 @@
 Every instrument, person and amount here is invented. The generator mirrors the
 format conventions of real exports (column set, quoting, sign rules, two timestamp
 precisions, local booking date vs UTC timestamp) so the parser is exercised on
-realistic input. Ground truth (holdings, row counts) comes from the generator's own
+realistic input. Ground truth (positions, row counts) comes from the generator's own
 bookkeeping, never from parsing its output.
 """
 
@@ -19,8 +19,8 @@ from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from our_pocket.etl.transform.trade_republic import COLUMNS_V1
-from our_pocket.etl.transform.validators import isin_check_digit
+from our_pocket.etl.parse.trade_republic import COLUMNS_V1
+from our_pocket.etl.parse.validators import isin_check_digit
 
 BERLIN = ZoneInfo("Europe/Berlin")
 # Real exports book these a day before the Berlin date of their timestamp (D-028).
@@ -74,7 +74,7 @@ INSTRUMENTS = (WORLD_ETF, DIVIDEND_ETF, US_STOCK, DE_STOCK)
 @dataclass
 class SyntheticExport:
     rows: list[dict[str, str]]
-    holdings: dict[str, Decimal]
+    positions: dict[str, Decimal]
     type_counts: Counter[str] = field(default_factory=Counter)
     # Cash the generator moved: the balance the app would show.
     cash: Decimal = Decimal(0)
@@ -101,7 +101,7 @@ class _Generator:
     def __init__(self, seed: int) -> None:
         self.rng = random.Random(seed)
         self.rows: list[tuple[datetime, dict[str, str]]] = []
-        self.holdings: defaultdict[str, Decimal] = defaultdict(Decimal)
+        self.positions: defaultdict[str, Decimal] = defaultdict(Decimal)
         self.cash = Decimal(0)
         self.prices = {i.isin: i.start_price for i in INSTRUMENTS}
 
@@ -198,7 +198,7 @@ class _Generator:
         if spend is not None:
             shares = (spend / price).quantize(QTY)
         assert shares is not None
-        self.holdings[instrument.isin] += shares
+        self.positions[instrument.isin] += shares
         description = (
             f"Savings plan execution {instrument.isin} {instrument.name}"
             if savings_plan
@@ -218,7 +218,7 @@ class _Generator:
 
     def sell(self, day: date, instrument: Instrument, shares: Decimal) -> None:
         price = self.prices[instrument.isin]
-        self.holdings[instrument.isin] -= shares
+        self.positions[instrument.isin] -= shares
         amount = (shares * price).quantize(CENT)
         self._emit(
             day,
@@ -234,7 +234,7 @@ class _Generator:
         )
 
     def dividend(self, day: date, instrument: Instrument) -> None:
-        shares = self.holdings[instrument.isin]
+        shares = self.positions[instrument.isin]
         if shares <= 0 or instrument.dividend_per_share is None:
             return
         fields: dict[str, Decimal | str | None] = {
@@ -272,7 +272,7 @@ class _Generator:
 
     def vorabpauschale(self, day: date, instrument: Instrument) -> None:
         base = (
-            self.holdings[instrument.isin] * self.prices[instrument.isin] * Decimal("0.007")
+            self.positions[instrument.isin] * self.prices[instrument.isin] * Decimal("0.007")
         ).quantize(CENT)
         if base > 0:
             self._emit(
@@ -333,7 +333,7 @@ def generate(seed: int = 42, months: int = 14, start: date = date(2025, 1, 1)) -
                 rng.choice((US_STOCK, DE_STOCK)),
                 shares=Decimal(rng.randrange(1, 6)),
             )
-        held = [s for s in (US_STOCK, DE_STOCK) if g.holdings[s.isin] >= 2]
+        held = [s for s in (US_STOCK, DE_STOCK) if g.positions[s.isin] >= 2]
         if held and rng.random() < 0.2:
             instrument = rng.choice(held)
             g.sell(first + timedelta(days=rng.randrange(10, 25)), instrument, Decimal(1))
@@ -361,7 +361,7 @@ def generate(seed: int = 42, months: int = 14, start: date = date(2025, 1, 1)) -
     rows = [row for _, row in g.rows]
     return SyntheticExport(
         rows=rows,
-        holdings={isin: q for isin, q in sorted(g.holdings.items()) if q != 0},
+        positions={isin: q for isin, q in sorted(g.positions.items()) if q != 0},
         type_counts=Counter(r["type"] for r in rows),
         cash=g.cash,
     )

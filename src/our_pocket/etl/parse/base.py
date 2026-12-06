@@ -1,11 +1,11 @@
-"""Transform: turn raw string rows into typed, validated rows with flags.
+"""Parse: turn raw string rows into typed, validated rows with flags.
 
-One Transformer subclass per (institution, file schema version). The subclass *is* the
+One Parser subclass per (institution, file schema version). The subclass *is* the
 schema definition: it declares the exact columns it reads, and the registry matches
-files to it by header fingerprint. A new export format gets a new subclass with a
+files to it by header fingerprint. A changed export schema gets a new subclass with a
 higher `schema_version`; `parser_version` changes whenever parsing logic changes.
 
-Transformers are pure: no database, no I/O. That makes them cheap to test and lets
+Parsers are pure: no database, no I/O. That makes them cheap to test and lets
 them run over a stored batch again after a bug fix.
 """
 
@@ -19,7 +19,7 @@ from our_pocket.etl.extract.csv_extractor import header_fingerprint
 from our_pocket.etl.models import ParsedRow, RawRow
 
 
-class Transformer(ABC):
+class Parser(ABC):
     institution: ClassVar[str]
     schema_name: ClassVar[str]
     schema_version: ClassVar[int]
@@ -38,13 +38,13 @@ class Transformer(ABC):
     def fingerprint(self) -> str:
         return header_fingerprint(self.columns, self.delimiter)
 
-    def transform(self, rows: Sequence[RawRow]) -> list[ParsedRow]:
-        parsed = [self.transform_row(raw) for raw in rows]
+    def parse(self, rows: Sequence[RawRow]) -> list[ParsedRow]:
+        parsed = [self.parse_row(raw) for raw in rows]
         self._flag_duplicate_ids(parsed)
         return parsed
 
     @abstractmethod
-    def transform_row(self, raw: RawRow) -> ParsedRow:
+    def parse_row(self, raw: RawRow) -> ParsedRow:
         """Parse one row and attach a flag for everything that can't be trusted."""
 
     @staticmethod
@@ -63,7 +63,7 @@ class Transformer(ABC):
             else:
                 first_line[row.external_id] = row.line_number
 
-    # --- value parsing shared by all transformers ----------------------------------
+    # --- value parsing shared by all parsers ----------------------------------
     # Each returns None and flags the row when the value is present but unparseable.
 
     @staticmethod

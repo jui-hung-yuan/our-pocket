@@ -56,7 +56,7 @@ def _print_report(report: BatchReport, *, max_flags: int) -> None:
         print(f"    - {where}: [{f['code']}] {f['message']}")
     if report.status == "staged":
         if report.errors:
-            print("  next: fix the source and re-import, or `batch reject`")
+            print("  next: fix the export and re-import, or `batch reject`")
         elif report.warnings:
             print(
                 f"  next: review warnings, then `batch commit {report.batch_id} --accept-warnings`"

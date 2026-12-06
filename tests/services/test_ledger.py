@@ -55,7 +55,7 @@ def test_positions_at_cost_follow_the_trades_in_the_export(conn, trade_republic)
 
 
 def test_household_total_counts_every_space_once(conn, synthetic_n26):
-    """P2: moves between spaces leave the household total unchanged, so the total is the
+    """P2: space transfers leave the household total unchanged, so the total is the
     sum of the spaces' balances, and of each account's own history."""
     accounts = AccountService(conn)
     names = []
@@ -91,7 +91,7 @@ def test_one_institution_only(conn, trade_republic, synthetic_n26):
 def test_last_entry_id_changes_with_each_commit(conn, tr_account, synthetic):
     ledger = LedgerService(conn)
     assert ledger.last_entry_id() == 0
-    _commit(conn, tr_account, SyntheticExport(rows=synthetic.rows[:5], holdings={}).to_csv_bytes())
+    _commit(conn, tr_account, SyntheticExport(rows=synthetic.rows[:5], positions={}).to_csv_bytes())
     first = ledger.last_entry_id()
     _commit(conn, tr_account, synthetic.to_csv_bytes(), "full.csv")
     assert 0 < first < ledger.last_entry_id()
@@ -100,7 +100,7 @@ def test_last_entry_id_changes_with_each_commit(conn, tr_account, synthetic):
 def test_a_sale_without_its_buys_is_refused(conn, tr_account, synthetic):
     sold = next(r["symbol"] for r in synthetic.rows if r["type"] == "SELL")
     rows = [r for r in synthetic.rows if not (r["type"] == "BUY" and r["symbol"] == sold)]
-    _commit(conn, tr_account, SyntheticExport(rows=rows, holdings={}).to_csv_bytes())
+    _commit(conn, tr_account, SyntheticExport(rows=rows, positions={}).to_csv_bytes())
     with pytest.raises(MissingBuys, match=f"sold .* of .*{sold}"):
         LedgerService(conn).history()
 
@@ -111,8 +111,8 @@ def test_a_sale_only_uses_buys_in_its_own_account(conn, tr_account, synthetic):
     bought_there = [r for r in synthetic.rows if r["type"] == "BUY" and r["symbol"] == sold]
     sold_here = [r for r in synthetic.rows if r not in bought_there]
     other = AccountService(conn).add("TR Other", "trade_republic", owner="Alex")
-    _commit(conn, other, SyntheticExport(rows=bought_there, holdings={}).to_csv_bytes())
-    _commit(conn, tr_account, SyntheticExport(rows=sold_here, holdings={}).to_csv_bytes())
+    _commit(conn, other, SyntheticExport(rows=bought_there, positions={}).to_csv_bytes())
+    _commit(conn, tr_account, SyntheticExport(rows=sold_here, positions={}).to_csv_bytes())
     with pytest.raises(MissingBuys):
         LedgerService(conn).history()
 
@@ -129,9 +129,9 @@ def test_positions_are_split_by_asset_class(conn, trade_republic):
 
 
 def test_trades_without_an_asset_class_are_unclassified(conn, tr_account, synthetic):
-    isin = next(i for i, quantity in synthetic.holdings.items() if quantity > 0)  # still held
+    isin = next(i for i, quantity in synthetic.positions.items() if quantity > 0)  # still held
     rows = [dict(r, asset_class="") if r["symbol"] == isin else r for r in synthetic.rows]
-    _commit(conn, tr_account, SyntheticExport(rows=rows, holdings={}).to_csv_bytes())
+    _commit(conn, tr_account, SyntheticExport(rows=rows, positions={}).to_csv_bytes())
     assert "" in LedgerService(conn).history()[-1].positions_by_asset_class
 
 
@@ -142,6 +142,6 @@ def test_a_sale_under_another_asset_class_is_refused(conn, tr_account, synthetic
         dict(r, asset_class="BOND") if r["type"] == "SELL" and r["symbol"] == sold else r
         for r in synthetic.rows
     ]
-    _commit(conn, tr_account, SyntheticExport(rows=rows, holdings={}).to_csv_bytes())
+    _commit(conn, tr_account, SyntheticExport(rows=rows, positions={}).to_csv_bytes())
     with pytest.raises(MissingBuys):
         LedgerService(conn).history()

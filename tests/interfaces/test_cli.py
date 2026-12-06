@@ -130,7 +130,7 @@ def _batch_id(stdout: str) -> str:
 
 def _snapshot(tmp_path, export: synth_tr.SyntheticExport, cash: Decimal) -> str:
     path = tmp_path / "app.json"
-    positions = {isin: str(quantity) for isin, quantity in export.holdings.items()}
+    positions = {isin: str(quantity) for isin, quantity in export.positions.items()}
     path.write_text(
         json.dumps(
             {
@@ -165,7 +165,7 @@ def test_import_review_commit_and_reconcile(
     assert f"{len(synthetic.rows)} ledger entries, 0 duplicates skipped" in out
 
     code, out, _ = run(capsys, "ledger", "--account", "TR Depot")
-    assert code == 0 and f"positions ({len(synthetic.holdings)})" in out
+    assert code == 0 and f"positions ({len(synthetic.positions)})" in out
 
     # The app's cash as the ledger counts it while STOCKPERK is unverified: without the perk.
     perks = sum(Decimal(r["amount"]) for r in synthetic.rows if r["type"] == "STOCKPERK")

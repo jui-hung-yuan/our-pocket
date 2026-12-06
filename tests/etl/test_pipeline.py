@@ -1,4 +1,4 @@
-"""End-to-end: synthetic export → extract → transform → stage (flags) → commit → ledger."""
+"""End-to-end: synthetic export → extract → parse → stage (flags) → commit → ledger."""
 
 from decimal import Decimal
 
@@ -19,11 +19,11 @@ from our_pocket.etl.load import (
     CommitBlocked,
     DuplicateFile,
     InvalidBatchState,
-    UnknownFormat,
+    UnknownSchema,
 )
 from our_pocket.etl.models import Account
+from our_pocket.etl.parse.trade_republic import COLUMNS_V1
 from our_pocket.etl.pipeline import ImportPipeline
-from our_pocket.etl.transform.trade_republic import COLUMNS_V1
 from our_pocket.services import AccountService, LedgerService
 from our_pocket.synthetic.n26 import MAIN, SAVINGS, SHARED, SPACES, SyntheticN26
 from our_pocket.synthetic.trade_republic import SyntheticExport
@@ -59,7 +59,7 @@ def test_happy_path_reaches_the_ledger_with_ground_truth_holdings(conn, tr_accou
     assert BatchStore(conn).report(batch_id).status == "committed"
 
     ledger = LedgerService(conn)
-    assert ledger.positions(tr_account.name) == synthetic.holdings
+    assert ledger.positions(tr_account.name) == synthetic.positions
     totals = ledger.totals_by_type(tr_account.name)
     assert sum(n for n, _ in totals.values()) == len(synthetic.rows)
     perks = [Decimal(r["amount"]) for r in synthetic.rows if r["type"] == "STOCKPERK"]
@@ -95,7 +95,7 @@ def test_same_file_twice_is_refused(conn, tr_account, synthetic):
 
 
 def test_overlapping_export_only_adds_new_rows(conn, tr_account, synthetic):
-    first = SyntheticExport(rows=synthetic.rows[:40], holdings={})
+    first = SyntheticExport(rows=synthetic.rows[:40], positions={})
     BatchStore(conn).commit(_stage(conn, first, tr_account, "jan.csv"), accept_warnings=True)
 
     batch_id = _stage(conn, synthetic, tr_account, "full.csv")
@@ -106,31 +106,31 @@ def test_overlapping_export_only_adds_new_rows(conn, tr_account, synthetic):
     result = BatchStore(conn).commit(batch_id, accept_warnings=True)
     assert (result.inserted, result.skipped_duplicates) == (len(synthetic.rows) - 40, 40)
     assert _count(conn, ledger_entry) == len(synthetic.rows)
-    assert LedgerService(conn).positions() == synthetic.holdings
+    assert LedgerService(conn).positions() == synthetic.positions
 
 
 def test_out_of_order_imports_end_with_the_same_ledger(conn, tr_account, synthetic):
     half = len(synthetic.rows) // 2
-    later = SyntheticExport(rows=synthetic.rows[half:], holdings={})
-    earlier = SyntheticExport(rows=synthetic.rows[:half], holdings={})
+    later = SyntheticExport(rows=synthetic.rows[half:], positions={})
+    earlier = SyntheticExport(rows=synthetic.rows[:half], positions={})
     for name, export in (("later.csv", later), ("earlier.csv", earlier), ("full.csv", synthetic)):
         BatchStore(conn).commit(_stage(conn, export, tr_account, name), accept_warnings=True)
     assert _count(conn, ledger_entry) == len(synthetic.rows)
-    assert LedgerService(conn).positions() == synthetic.holdings
+    assert LedgerService(conn).positions() == synthetic.positions
     assert LedgerService(conn).cash_balance().known == synthetic.cash
 
 
 def test_overlapping_exports_staged_before_either_commit(conn, tr_account, synthetic):
     """Neither batch sees the other's rows in the ledger at staging; the unique constraint
     keeps the second commit from adding them twice (D-008)."""
-    first = SyntheticExport(rows=synthetic.rows[:40], holdings={})
+    first = SyntheticExport(rows=synthetic.rows[:40], positions={})
     early = _stage(conn, first, tr_account, "jan.csv")
     full = _stage(conn, synthetic, tr_account, "full.csv")
     BatchStore(conn).commit(full, accept_warnings=True)
     result = BatchStore(conn).commit(early, accept_warnings=True)
     assert result.inserted == 0
     assert _count(conn, ledger_entry) == len(synthetic.rows)
-    assert LedgerService(conn).positions() == synthetic.holdings
+    assert LedgerService(conn).positions() == synthetic.positions
 
 
 def test_resaved_file_adds_nothing(conn, tr_account, synthetic):
@@ -146,15 +146,15 @@ def test_resaved_file_adds_nothing(conn, tr_account, synthetic):
 def test_batches_are_found_by_status(conn, tr_account, synthetic):
     store = BatchStore(conn)
     committed = _stage(
-        conn, SyntheticExport(rows=synthetic.rows[:5], holdings={}), tr_account, "a.csv"
+        conn, SyntheticExport(rows=synthetic.rows[:5], positions={}), tr_account, "a.csv"
     )
     store.commit(committed, accept_warnings=True)
     rejected = _stage(
-        conn, SyntheticExport(rows=synthetic.rows[5:9], holdings={}), tr_account, "b.csv"
+        conn, SyntheticExport(rows=synthetic.rows[5:9], positions={}), tr_account, "b.csv"
     )
     store.reject(rejected, "test")
     staged = [
-        _stage(conn, SyntheticExport(rows=synthetic.rows[:n], holdings={}), tr_account, name)
+        _stage(conn, SyntheticExport(rows=synthetic.rows[:n], positions={}), tr_account, name)
         for n, name in ((20, "c.csv"), (30, "d.csv"))
     ]
     assert store.find_batch_ids("staged") == staged
@@ -174,7 +174,7 @@ def test_raw_rows_are_found_by_line_number(conn, tr_account, synthetic):
 def test_errors_block_commit_until_rejected_and_reimported(conn, tr_account, synthetic):
     rows = [dict(r) for r in synthetic.rows]
     rows[5]["amount"] = "not-a-number"
-    broken = SyntheticExport(rows=rows, holdings={})
+    broken = SyntheticExport(rows=rows, positions={})
     batch_id = _stage(conn, broken, tr_account)
 
     report = BatchStore(conn).report(batch_id)
@@ -284,8 +284,8 @@ def test_n26_still_needs_an_account(conn, synthetic_n26):
     assert _count(conn, import_batch) == 0
 
 
-def test_unknown_format_without_account_raises(conn):
-    with pytest.raises(UnknownFormat, match="closest known schema"):
+def test_unknown_schema_without_account_raises(conn):
+    with pytest.raises(UnknownSchema, match="closest known schema"):
         ImportPipeline(conn).run(b"Datum;Betrag\n2025-01-01;1\n", "bank.csv")
     assert _count(conn, import_batch) == 0
 

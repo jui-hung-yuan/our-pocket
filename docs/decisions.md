@@ -12,6 +12,8 @@ The data is small and transactional (thousands of rows a year), and row-level se
 inside the database rather than in prompts. BigQuery is a GCP-only warehouse built for scale this
 project doesn't have.
 
+*Row-level security deferred by D-037: every member sees every account for now.*
+
 ### D-002: V1 is CSV only
 *2026-11-19*
 
@@ -111,6 +113,8 @@ New entry types are expected as more institutions are added.
 V1 has one user, but adding ownership columns to a populated ledger later means a data migration.
 `owner_person_id = NULL` means a joint account. Row-level security policies come in V3.
 
+*Superseded by D-037: every member sees every account; no row-level security for now.*
+
 ### D-012: Raw rows stored losslessly as JSONB strings
 *2026-11-19*
 
@@ -139,6 +143,8 @@ stage makes the data flow visible and lets agent tools (V3) depend on `services/
 import machinery. Extractors are per format because Trade Republic and N26 are both CSV: what
 differs is the meaning of columns, which is transformation. The layer rules are enforced by
 `tests/repo/test_architecture.py`.
+
+*Names superseded by D-040: `Transformer` is `Parser`, `etl/transform/` is `etl/parse/`.*
 
 ### D-015: One `make check`; real-data guard by content, not just by path
 *2026-11-20*
@@ -431,3 +437,47 @@ Balances page shows cash, stocks and ETFs at cost. A trade without a class is he
 **Over:** a stored asset class per ISIN.
 **Why:** every real trade has a class and an ISIN never changes it; a table earns its place
 when a second source disagrees with the export.
+
+### D-037: The household sees every account; no row-level security for now
+*2026-12-06*
+
+**Chose:** both members import their own exports and see every account; `owner_person_id`
+stays as a label. Supersedes the row-level security planned in D-011.
+**Over:** each person seeing only their own and joint accounts.
+**Why:** that is how we want to use it, and per-person visibility would cost policies and
+tests for no one's benefit. Consent to import a member's accounts (Q6) is still asked.
+Row-level security stays possible later (a member wanting a private account, or the V3 agent
+answering per person): `owner_person_id` and `household_id` are already on every account.
+
+### D-038: Corrections may change any field and keep the original
+*2026-12-06*
+
+**Chose:** an entry's fields can be corrected while proofreading and after commit; each
+correction keeps the original value, who changed it and when. `raw.raw_row` is never touched.
+**Over:** correcting labels only (category, type, note), with wrong amounts fixed by a parser
+fix and re-import.
+**Why:** one wrong entry should cost one edit, not a reset. Keeping the original keeps every
+number traceable, and reconciliation shows corrected amounts as such. Corrections must survive
+a rebuild (D-027); undoing a whole batch waits until single edits prove too slow.
+
+### D-039: An account is stale after 14 days, shown in the app only
+*2026-12-06*
+
+**Chose:** an account with no committed batch in the last 14 days shows red in the app; staged
+and rejected batches don't count, since nothing of theirs reached the ledger.
+**Over:** a scheduled reminder by email or push.
+**Why:** we import every two to four weeks, by hand; nothing runs unattended yet, so the app is
+where the reminder is seen. A scheduled reminder needs a host and comes with one.
+
+### D-040: One glossary; parser, batch and schema
+*2026-12-06*
+
+**Chose:** [docs/glossary.md](glossary.md) names each idea once. Where two words meant one thing,
+one won: **parser** (`Transformer` → `Parser`, `etl/transform/` → `etl/parse/`; the docs and
+`parser_version` already said parser), **batch** (also on screen; "import" is only the verb),
+**schema** (`FormatRegistry` → `SchemaRegistry`, `UnknownFormat` → `UnknownSchema`; format is the
+file type), and **space transfer**, **position**, **member**, **counterparty**. Supersedes the
+names in D-014.
+**Over:** keeping both words of each pair, defined in the glossary.
+**Why:** the same idea under two names slows every review. The code base is small, so renaming
+now is cheap; no column or stored value changed.

@@ -23,8 +23,8 @@ flowchart TB
     subgraph etl["etl/  (getting data in)"]
         PIPE["ImportPipeline"]
         EX["extract/<br/>Extractor → CsvExtractor"]
-        REG["registry<br/>FormatRegistry"]
-        TR["transform/<br/>Transformer → TradeRepublicV1, N26V1"]
+        REG["registry<br/>SchemaRegistry"]
+        TR["parse/<br/>Parser → TradeRepublicV1, N26V1"]
         LD["load/<br/>BatchStore"]
         PIPE --> EX
         PIPE --> REG
@@ -61,7 +61,7 @@ Dependencies point **down only**. `tests/repo/test_architecture.py` enforces it:
 | `interfaces/` | everything below | — |
 | `services/` | `etl` (models, registry, load), `db` | `interfaces` |
 | `etl/` | `db` (only from `load/`) | `services`, `interfaces` |
-| `etl/extract/`, `etl/transform/` | `etl.models` | `db`, `sqlalchemy`, `services`, `interfaces` (they're **pure**) |
+| `etl/extract/`, `etl/parse/` | `etl.models` | `db`, `sqlalchemy`, `services`, `interfaces` (they're **pure**) |
 | `db/` | `config` | anything above it |
 
 Why this split:
@@ -69,7 +69,7 @@ Why this split:
 - **`etl/` gets data in. `services/` is the API for using it.** The CLI uses both. Agent tools
   will only use `services/` (`LedgerService`), so they can read the reviewed ledger but never
   reach staging tables or start an import.
-- **Extract and transform are pure functions of their input**: no database, no network. They're
+- **Extract and parse are pure functions of their input**: no database, no network. They're
   fast to test and can re-run over stored raw rows after a parser fix.
 - **`config.py` stays at the top level** because every layer may read settings. **`synthetic/`
   sits beside the layers**, not inside them: it produces test input and nothing in the app
@@ -81,8 +81,8 @@ Why this split:
 flowchart LR
     A["<b>Acquire</b><br/>download the CSV<br/>from the app<br/><i>manual, outside code</i>"]
     E["<b>Extract</b><br/>bytes → RawFile<br/>decode, delimiter,<br/>header fingerprint,<br/>rows as strings"]
-    I["<b>Identify</b><br/>fingerprint →<br/>Transformer<br/>(or reject)"]
-    T["<b>Transform</b><br/>RawRow → ParsedRow<br/>types, signs,<br/>arithmetic, flags"]
+    I["<b>Identify</b><br/>fingerprint →<br/>Parser<br/>(or reject)"]
+    T["<b>Parse</b><br/>RawRow → ParsedRow<br/>types, signs,<br/>arithmetic, flags"]
     S["<b>Load: stage</b><br/>raw_row, staged_row,<br/>import_flag"]
     R{"<b>Review</b><br/>human"}
     C["<b>Load: commit</b><br/>ledger_entry"]
@@ -124,7 +124,7 @@ classDiagram
     Extractor <|-- CsvExtractor
     Extractor <|-- PdfExtractor
 
-    class Transformer {
+    class Parser {
         <<abstract>>
         +institution
         +schema_name
@@ -133,8 +133,8 @@ classDiagram
         +columns
         +account_column
         +fingerprint
-        +transform(rows) list~ParsedRow~
-        +transform_row(raw) ParsedRow
+        +parse(rows) list~ParsedRow~
+        +parse_row(raw) ParsedRow
         #decimal(row, data, key) Decimal
         #timestamp(row, data, key) datetime
         #iso_date(row, data, key) date
@@ -142,20 +142,20 @@ classDiagram
     }
     class TradeRepublicV1
     class N26V1
-    Transformer <|-- TradeRepublicV1
-    Transformer <|-- N26V1
+    Parser <|-- TradeRepublicV1
+    Parser <|-- N26V1
 
-    class FormatRegistry {
-        +register(transformer)
-        +match(signature) Transformer
+    class SchemaRegistry {
+        +register(parser)
+        +match(signature) Parser
         +explain_mismatch(signature) str
     }
-    FormatRegistry o-- Transformer
+    SchemaRegistry o-- Parser
 
     class BatchStore {
-        +ensure_not_loaded(account, raw_file)
+        +ensure_not_imported(account, raw_file)
         +reject_at_intake(account, raw_file, flag) int
-        +stage(account, raw_file, transformer, parsed) int
+        +stage(account, raw_file, parser, parsed) int
         +commit(batch_id, accept_warnings) CommitResult
         +reject(batch_id, reason)
         +report(batch_id) BatchReport
@@ -166,7 +166,7 @@ classDiagram
         +run_path(path, account) int
     }
     ImportPipeline --> Extractor
-    ImportPipeline --> FormatRegistry
+    ImportPipeline --> SchemaRegistry
     ImportPipeline --> BatchStore
 
     class AccountService {
@@ -185,24 +185,24 @@ Data passed between the steps (`etl/models.py`):
 |---|---|---|
 | `RawFile` | Extractor | file name, `FileSignature` (sha256, encoding, delimiter, columns, header fingerprint), `RawRow`s |
 | `RawRow` | Extractor | line number + `{column: string}` |
-| `ParsedRow` | Transformer | typed fields (dates, Decimals, normalised `entry_type`) + `Flag`s |
-| `Flag` | Transformer, pipeline, BatchStore | code, severity (error / warning / info), message, field |
+| `ParsedRow` | Parser | typed fields (dates, Decimals, normalised `entry_type`) + `Flag`s |
+| `Flag` | Parser, pipeline, BatchStore | code, severity (error / warning / info), message, field |
 | `Account` | AccountService | the load target: id, name, institution, household |
 
-### Why extractors are per *format* and transformers per *institution*
+### Why extractors are per *format* and parsers per *institution*
 
 Trade Republic and N26 both export CSV. A `TradeRepublicExtractor` and an `N26Extractor` would be
 the same code twice: decode, find the delimiter, split rows. What differs between institutions is
 what the columns **mean**: N26's `Amount (EUR)` vs Trade Republic's `amount` + `fee` + `tax`, their
-sign conventions, their type vocabularies. That's transformation. So:
+sign conventions, their type vocabularies. That's parsing. So:
 
 - **Extractor subclasses** = file formats: `CsvExtractor` now, `PdfExtractor` if PDFs come back
   (V2). A PDF extractor would be where an LLM or docling step lives.
-- **Transformer subclasses** = one institution at one schema version: `TradeRepublicV1`,
+- **Parser subclasses** = one institution at one schema version: `TradeRepublicV1`,
   `N26V1`. When Trade Republic changes its export, `TradeRepublicV2` is added and V1 stays, because
   old batches were read with it.
 - The **registry** connects them: the extractor computes the header fingerprint, and the registry
-  finds the transformer that declared exactly those columns.
+  finds the parser that declared exactly those columns.
 
 ## 4. One import, in sequence
 
@@ -216,7 +216,7 @@ sequenceDiagram
     participant AS as AccountService
     participant P as ImportPipeline
     participant X as CsvExtractor
-    participant R as FormatRegistry
+    participant R as SchemaRegistry
     participant T as TradeRepublicV1
     participant B as BatchStore
     participant DB as Postgres
@@ -228,7 +228,7 @@ sequenceDiagram
     CLI->>P: run_path(tr.csv, account)
     P->>X: extract(bytes)
     X-->>P: RawFile (signature + raw rows)
-    P->>B: ensure_not_loaded (same sha256?)
+    P->>B: ensure_not_imported (same sha256?)
     P->>R: match(signature)
     alt unknown header, or wrong institution
         R-->>P: None
@@ -236,7 +236,7 @@ sequenceDiagram
         B->>DB: INSERT import_batch (rejected) + flag
     else known schema
         R-->>P: TradeRepublicV1
-        P->>T: transform(raw rows)
+        P->>T: parse(raw rows)
         T-->>P: ParsedRows + flags
         P->>B: stage(...)
         B->>DB: INSERT import_batch, raw_row, staged_row, import_flag
@@ -251,7 +251,7 @@ sequenceDiagram
 ```
 
 **N26:** imported with `--account` like Trade Republic. `N26V1.account_column` is
-`"account name"`, so after transforming, the pipeline checks each row's space against the
+`"account name"`, so after parsing, the pipeline checks each row's space against the
 account's `export_account_name`: another account's space is an `other_account` error, an unknown
 one an `unknown_space` warning (D-022).
 
@@ -269,12 +269,12 @@ Each layer has its own Postgres schema (D-017).
 ## 6. Adding things
 
 **A new institution (e.g. comdirect):**
-1. `etl/transform/comdirect.py`: `class ComdirectV1(Transformer)` with its `institution`,
-   `columns` and `transform_row`. Reuse the base helpers (`decimal`, `iso_date`, `require`). Set
+1. `etl/parse/comdirect.py`: `class ComdirectV1(Parser)` with its `institution`,
+   `columns` and `parse_row`. Reuse the base helpers (`decimal`, `iso_date`, `require`). Set
    `account_column` if rows name their account, so imports check it.
 2. Register it in `etl/registry.py:default_registry()`.
 3. `synthetic/comdirect.py`: a seeded generator, with its files in `synthetic.FIXTURES`.
-4. Tests: `tests/etl/transform/test_comdirect.py` for its own rules. Add it to each suite in
+4. Tests: `tests/etl/parse/test_comdirect.py` for its own rules. Add it to each suite in
    `tests/eval/`: ground truth, a planted defect per flag it can raise (a test fails otherwise),
    and its export in the drift cases.
 
@@ -288,7 +288,7 @@ pipeline picks the extractor by file type. This is where LLM extraction and its 
 
 **Agent tools (V3):** `interfaces/agent_tools.py` (or an MCP server) exposes `LedgerService`
 methods as tools. Tools are read-only and go through services, never through `etl/` or raw SQL.
-Row-level security in Postgres then limits each household member to their own rows.
+Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-every-account-no-row-level-security-for-now)).
 
 ## 7. Module map
 
@@ -300,13 +300,13 @@ Row-level security in Postgres then limits each household member to their own ro
 | `etl/models.py` | `Account`, `Flag`, `RawRow`, `ParsedRow`, `ENTRY_FIELDS` |
 | `etl/extract/base.py` | `Extractor` ABC, `RawFile`, `FileSignature`, `ExtractionError` |
 | `etl/extract/csv_extractor.py` | `CsvExtractor`, `header_fingerprint()` |
-| `etl/transform/base.py` | `Transformer` ABC: schema identity, duplicate-ID check, value parsers |
-| `etl/transform/trade_republic.py` | `TradeRepublicV1`: column list, type map, sign/arithmetic/FX checks |
-| `etl/transform/n26.py` | `N26V1`: column list, type map, content-hash ids, sign/FX checks |
-| `etl/transform/validators.py` | ISIN and IBAN check digits |
-| `etl/registry.py` | `FormatRegistry`, `default_registry()` |
+| `etl/parse/base.py` | `Parser` ABC: schema identity, duplicate-ID check, value parsers |
+| `etl/parse/trade_republic.py` | `TradeRepublicV1`: column list, type map, sign/arithmetic/FX checks |
+| `etl/parse/n26.py` | `N26V1`: column list, type map, content-hash ids, sign/FX checks |
+| `etl/parse/validators.py` | ISIN and IBAN check digits |
+| `etl/registry.py` | `SchemaRegistry`, `default_registry()` |
 | `etl/load/batch_store.py` | `BatchStore`: stage / commit / reject / report |
-| `etl/pipeline.py` | `ImportPipeline`: extract → identify → transform → check the account → stage |
+| `etl/pipeline.py` | `ImportPipeline`: extract → identify → parse → check the account → stage |
 | `services/accounts.py` | `AccountService`: create and look up accounts |
 | `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` for the chart: cash and positions at cost per asset class |
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
@@ -314,4 +314,4 @@ Row-level security in Postgres then limits each household member to their own ro
 | `interfaces/cli.py` | `our-pocket` command line |
 | `interfaces/web/` | Streamlit app (`make app`): Balances and Review pages (D-032) |
 | `synthetic/trade_republic.py` | Seeded generator for Trade Republic test exports |
-| `synthetic/n26.py` | Seeded generator for N26 exports: three spaces, moves between them, and one-legged moves from another member's space |
+| `synthetic/n26.py` | Seeded generator for N26 exports: three spaces, space transfers between them, and one-legged ones from another member's space |

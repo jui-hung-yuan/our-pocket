@@ -19,7 +19,7 @@ Fast checks come first, so failures show up quickly.
 | `lint` | `ruff check` + `ruff format --check` | Lint errors or unformatted code | no |
 | `typecheck` | `mypy` (strict, on `src/` and `migrations/`) | Any type error | no |
 | `guard` | `scripts/guard_real_data.py --all` | Any file git would commit looks like a real export (see below) | no |
-| `boundaries` | `pytest -m boundaries` (`tests/repo/test_architecture.py`) | A layer imports a layer above it, or `etl/extract` / `etl/transform` touch the database (rules in [architecture.md](architecture.md)) | no |
+| `boundaries` | `pytest -m boundaries` (`tests/repo/test_architecture.py`) | A layer imports a layer above it, or `etl/extract` / `etl/parse` touch the database (rules in [architecture.md](architecture.md)) | no |
 | `migrations` | `alembic upgrade head` → `alembic check` → `downgrade base` → `upgrade head` | Migrations don't apply, `db/schema.py` changed without a new migration, or a downgrade is broken | yes |
 | `test` | `pytest -m "not boundaries"` | Any test fails | yes, for `db`-marked tests |
 

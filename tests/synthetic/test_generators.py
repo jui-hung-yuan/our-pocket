@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from our_pocket.etl.extract.csv_extractor import normalise_column
-from our_pocket.etl.transform import n26
-from our_pocket.etl.transform.trade_republic import TYPE_MAP
-from our_pocket.etl.transform.validators import is_valid_iban, is_valid_isin
+from our_pocket.etl.parse import n26
+from our_pocket.etl.parse.trade_republic import TYPE_MAP
+from our_pocket.etl.parse.validators import is_valid_iban, is_valid_isin
 from our_pocket.synthetic import FIXTURES
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr
@@ -47,7 +47,7 @@ def test_identifiers_are_valid_and_invented(synthetic):
     for instrument in synth_tr.INSTRUMENTS:
         assert is_valid_isin(instrument.isin)
     assert is_valid_iban(synth_tr.OWNER_IBAN)
-    assert all(q > 0 for q in synthetic.holdings.values())
+    assert all(q > 0 for q in synthetic.positions.values())
 
 
 # --- N26 ---------------------------------------------------------------------------

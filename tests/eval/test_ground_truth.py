@@ -1,7 +1,7 @@
 """Eval: field accuracy against the generators' own bookkeeping, over several seeds.
 
-Ground truth is what each generator recorded while writing the export (holdings, cash, the
-moves between spaces it made), never the parser's output. Target: exact, on every seed.
+Ground truth is what each generator recorded while writing the export (positions, cash, the
+space transfers it made), never the parser's output. Target: exact, on every seed.
 """
 
 from collections import defaultdict
@@ -12,9 +12,9 @@ import pytest
 from our_pocket.etl.extract import CsvExtractor
 from our_pocket.etl.load import BatchStore
 from our_pocket.etl.models import ParsedRow
+from our_pocket.etl.parse.trade_republic import TYPE_MAP
 from our_pocket.etl.pipeline import ImportPipeline
 from our_pocket.etl.registry import default_registry
-from our_pocket.etl.transform.trade_republic import TYPE_MAP
 from our_pocket.services import AccountService, LedgerService
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr
@@ -25,9 +25,9 @@ REGISTRY = default_registry()
 
 def _read(content: bytes) -> list[ParsedRow]:
     raw_file = CsvExtractor().extract(content, "export.csv")
-    transformer = REGISTRY.match(raw_file.signature)
-    assert transformer is not None
-    return transformer.transform(raw_file.rows)
+    parser = REGISTRY.match(raw_file.signature)
+    assert parser is not None
+    return parser.parse(raw_file.rows)
 
 
 @pytest.fixture(scope="module", params=SEEDS, ids=lambda seed: f"seed{seed}")
@@ -97,7 +97,7 @@ def test_trade_republic_positions_and_cash_match_the_generator(trade_republic):
         if row.entry_type in ("buy", "sell"):
             assert row.isin is not None and row.quantity is not None
             held[row.isin] += row.quantity
-    assert {isin: q for isin, q in held.items() if q} == trade_republic.holdings
+    assert {isin: q for isin, q in held.items() if q} == trade_republic.positions
     assert sum(r.cash_effect for r in parsed if r.cash_effect is not None) == trade_republic.cash
 
 
@@ -118,7 +118,7 @@ def test_n26_spaces_have_no_flags_and_match_the_balances(n26):
         assert sum(r.cash_effect for r in parsed if r.cash_effect is not None) == balance
 
 
-def test_n26_space_transfers_are_exactly_the_planted_moves(n26):
+def test_n26_space_transfers_are_exactly_the_planted_ones(n26):
     """Planted: both legs of every move the generator made between exported spaces, plus
     the other member's one-legged payments into the shared space. Nothing else."""
     position = {id(row): i for i, row in enumerate(n26.rows)}
@@ -144,7 +144,7 @@ def test_trade_republic_ledger_matches_the_generator(conn, trade_republic):
     BatchStore(conn).commit(batch_id)
 
     ledger = LedgerService(conn)
-    assert ledger.positions(tr_account.name) == trade_republic.holdings
+    assert ledger.positions(tr_account.name) == trade_republic.positions
     cash = ledger.cash_balance(tr_account.name)
     assert (cash.known, cash.unverified_entries) == (trade_republic.cash, 0)
 
