@@ -9,12 +9,12 @@ from streamlit.testing.v1 import AppTest
 from our_pocket.etl.load import BatchStore
 from our_pocket.etl.pipeline import ImportPipeline
 from our_pocket.interfaces.web.balances import (
-    balance_chart,
-    balance_series,
     chart_records,
     choose_metrics_to_show,
+    draw_balance_chart,
     label_asset_class,
     point_on,
+    split_into_series,
 )
 from our_pocket.services import AccountService, HistoryPoint, LedgerService
 from our_pocket.synthetic import n26 as synth_n26
@@ -81,14 +81,43 @@ def test_series_has_cash_then_each_class_seen_with_zero_when_absent():
         HistoryPoint(date(2025, 2, 1), Decimal(10), {"STOCK": Decimal(7), "BOND": Decimal(2)}),
     ]
     days = [date(2025, 1, 1), date(2025, 2, 1)]
-    assert balance_series(points) == {
+    assert split_into_series(points) == {
         "Cash": list(zip(days, [Decimal(10), Decimal(10)], strict=True)),
         "Stocks": list(zip(days, [Decimal(0), Decimal(7)], strict=True)),
         "ETFs": list(zip(days, [Decimal(5), Decimal(0)], strict=True)),
         "Bond": list(zip(days, [Decimal(0), Decimal(2)], strict=True)),
         "Unclassified": list(zip(days, [Decimal(1), Decimal(0)], strict=True)),
     }
-    assert list(balance_series(points)) == ["Cash", "Stocks", "ETFs", "Bond", "Unclassified"]
+    assert list(split_into_series(points)) == ["Cash", "Stocks", "ETFs", "Bond", "Unclassified"]
+
+
+def test_a_class_whose_label_is_taken_keeps_its_own_series():
+    """A class labelled like another series ("CASH" → "Cash") must not replace it."""
+    points = [
+        HistoryPoint(
+            date(2025, 1, 1),
+            Decimal(10),
+            {"CASH": Decimal(3), "STOCK": Decimal(7), "STOCKS": Decimal(2)},
+        )
+    ]
+    series = split_into_series(points)
+    assert list(series) == ["Cash", "Stocks", "Cash (CASH)", "Stocks (STOCKS)"]
+    assert series["Cash"] == [(date(2025, 1, 1), Decimal(10))]
+    assert series["Cash (CASH)"] == [(date(2025, 1, 1), Decimal(3))]
+
+
+def test_a_class_keeps_its_colour_whichever_classes_the_scope_holds():
+    def colours(classes: dict[str, Decimal]) -> dict[str, str]:
+        points = [HistoryPoint(date(2025, 1, 1), Decimal(0), classes)]
+        series = split_into_series(points)
+        records = chart_records(series, date(2025, 1, 1), date(2025, 1, 2))
+        scale = draw_balance_chart(records, list(series), []).to_dict()["layer"][0]
+        scale = scale["encoding"]["color"]["scale"]
+        return dict(zip(scale["domain"], scale["range"], strict=True))
+
+    one_scope = colours({"BOND": Decimal(1), "CRYPTO": Decimal(1)})
+    another_scope = colours({"CRYPTO": Decimal(1)})
+    assert one_scope["Crypto"] == another_scope["Crypto"]
 
 
 def test_metrics_keep_a_class_sold_out_in_the_period_and_drop_one_never_held():
@@ -108,9 +137,9 @@ def test_metrics_keep_a_class_sold_out_in_the_period_and_drop_one_never_held():
 def test_the_total_is_its_own_line_over_the_stack():
     """With cash below zero the stack's top edge isn't the total, so the total is drawn."""
     points = [HistoryPoint(date(2025, 1, 1), Decimal(-200), {"STOCK": Decimal(600)})]
-    series = balance_series(points)
+    series = split_into_series(points)
     total = {"Total": [(p.day, p.total) for p in points]}
-    spec = balance_chart(
+    spec = draw_balance_chart(
         chart_records(series, date(2025, 1, 1), date(2025, 1, 31)),
         list(series),
         chart_records(total, date(2025, 1, 1), date(2025, 1, 31)),

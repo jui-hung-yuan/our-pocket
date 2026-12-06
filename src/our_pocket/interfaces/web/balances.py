@@ -1,6 +1,7 @@
 """Balances page: total, cash and positions at cost per asset class over time, for
 everything, one institution or one account, and each account's total side by side."""
 
+import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -35,7 +36,7 @@ def label_asset_class(asset_class: str) -> str:
     return ASSET_CLASS_LABELS.get(asset_class) or asset_class.title()
 
 
-def balance_series(points: Sequence[HistoryPoint]) -> dict[str, list[tuple[date, Decimal]]]:
+def split_into_series(points: Sequence[HistoryPoint]) -> dict[str, list[tuple[date, Decimal]]]:
     """Cash, then positions at cost per asset class seen anywhere in `points`, each with a
     value on every point's day (0 while the class isn't held), in stack order."""
     seen = {c for p in points for c in p.positions_by_asset_class}
@@ -49,7 +50,10 @@ def balance_series(points: Sequence[HistoryPoint]) -> dict[str, list[tuple[date,
     )
     series = {"Cash": [(p.day, p.cash) for p in points]}
     for asset_class in ordered:
-        series[label_asset_class(asset_class)] = [
+        name = label_asset_class(asset_class)
+        if name in series:  # e.g. a class "CASH" would replace Cash
+            name = f"{name} ({asset_class})"
+        series[name] = [
             (p.day, p.positions_by_asset_class.get(asset_class, Decimal(0))) for p in points
         ]
     return series
@@ -116,16 +120,16 @@ def _chart(records: list[dict[str, Any]]) -> alt.Chart:
     return chart
 
 
-def _colours(names: Sequence[str]) -> list[str]:
-    others = iter(OTHER_COLOURS * len(names))
-    return [
-        SERIES_COLOURS.get(name)
-        or (UNCLASSIFIED_COLOUR if name == ASSET_CLASS_LABELS[""] else next(others))
-        for name in names
-    ]
+def _colour(name: str) -> str:
+    """Picked from the name alone, so a series keeps its colour in every scope."""
+    if name in SERIES_COLOURS:
+        return SERIES_COLOURS[name]
+    if name == ASSET_CLASS_LABELS[""]:
+        return UNCLASSIFIED_COLOUR
+    return OTHER_COLOURS[zlib.crc32(name.encode()) % len(OTHER_COLOURS)]
 
 
-def balance_chart(
+def draw_balance_chart(
     records: list[dict[str, Any]], names: Sequence[str], total_records: list[dict[str, Any]]
 ) -> alt.LayerChart:
     """The series stacked in `names` order, with the total as a line over them: with cash
@@ -133,7 +137,7 @@ def balance_chart(
     ranked = [r | {"rank": names.index(r["series"])} for r in records]
     areas = alt.Data(values=ranked)  # type: ignore[no-untyped-call]  # altair leaves it untyped
     totals = alt.Data(values=total_records)  # type: ignore[no-untyped-call]
-    scale = alt.Scale(domain=list(names), range=_colours(names))
+    scale = alt.Scale(domain=list(names), range=[_colour(name) for name in names])
     x = alt.X("day:T", title=None)
     stack = (
         alt.Chart(areas)
@@ -189,7 +193,7 @@ def render() -> None:
     days = PERIODS[period or "All"]
     start = points[0].day if days is None else max(points[0].day, end - timedelta(days=days))
     latest, then = points[-1], point_on(points, start)
-    series = balance_series(points)
+    series = split_into_series(points)
     metrics = [("Total", latest.total, then.total), *choose_metrics_to_show(series, start, end)]
     for column, (label, now, before) in zip(st.columns(len(metrics)), metrics, strict=True):
         column.metric(label, _euros(now), delta=_euros(now - before), border=True)
@@ -199,7 +203,7 @@ def render() -> None:
         "entries whose cash meaning is unverified."
     )
     total = {"Total": [(p.day, p.total) for p in points]}
-    chart = balance_chart(
+    chart = draw_balance_chart(
         chart_records(series, start, end), list(series), chart_records(total, start, end)
     )
     st.altair_chart(chart, width="stretch")
