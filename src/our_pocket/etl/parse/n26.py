@@ -6,7 +6,7 @@ Conventions observed in real exports (see docs/decisions.md, D-019 to D-023):
   a row is from; a deleted space's rows can turn up in Main's export. The pipeline flags
   rows whose space isn't the account's (`account_column`).
 - No transaction id, so `external_id` is a hash of the row's values except names the user
-  can edit (the space name, and the partner name on moves between spaces), plus its
+  can edit (the space name, and the partner name on space transfers), plus its
   occurrence number within the file: identical rows (two equal card payments on one day)
   are real and both count.
 - Dates only, no time. `Amount (EUR)` is signed. The FX columns are filled only on card
@@ -14,7 +14,7 @@ Conventions observed in real exports (see docs/decisions.md, D-019 to D-023):
 - `Authorization` is a card hold that never became a `Presentment` (seen once, positive). Its
   sign gives the type, like MoneyBeam's, and it is cash: a reconciliation showed N26 counts
   it in the balance (D-030, D-034).
-- A transfer without a partner IBAN is a move between N26 spaces, and its partner name is
+- A transfer without a partner IBAN is a space transfer, and its partner name is
   the other space's name. That space can belong to another member of a shared space, so
   the name doesn't say whose it is.
 """
@@ -27,8 +27,8 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from our_pocket.etl.models import ParsedRow, RawRow
-from our_pocket.etl.transform.base import Transformer
-from our_pocket.etl.transform.validators import is_valid_iban
+from our_pocket.etl.parse.base import Parser
+from our_pocket.etl.parse.validators import is_valid_iban
 
 COLUMNS_V1: tuple[str, ...] = (
     "booking date",
@@ -62,7 +62,7 @@ SIGNED_TYPES: dict[str, tuple[str, str]] = {  # source type: (entry type if < 0,
     MONEYBEAM: ("transfer_out", "transfer_in"),
     AUTHORIZATION: ("card_payment", "card_refund"),
 }
-# Transfers without a partner IBAN move money between N26 spaces.
+# Transfers without a partner IBAN are space transfers.
 SPACE_TRANSFER: dict[str, str] = {
     "transfer_in": "space_transfer_in",
     "transfer_out": "space_transfer_out",
@@ -83,7 +83,7 @@ EXPECTED_SIGN: dict[str, int] = {
 
 FX_COLUMNS = ("original amount", "original currency", "exchange rate")
 # Ledger ids are unique per account already, and a space can be renamed in the app; on a
-# move between spaces the partner name is a space name too.
+# space transfer the partner name is a space name too.
 HASHED_COLUMNS = tuple(c for c in COLUMNS_V1 if c != "account name")
 SPACE_TRANSFER_HASHED_COLUMNS = tuple(c for c in HASHED_COLUMNS if c != "partner name")
 REQUIRED = ("booking date", "type", "amount (eur)", "account name")
@@ -91,7 +91,7 @@ BERLIN = ZoneInfo("Europe/Berlin")
 TOLERANCE = Decimal("0.01")
 
 
-class N26V1(Transformer):
+class N26V1(Parser):
     institution = "n26"
     schema_name = "transactions_csv"
     schema_version = 1
@@ -99,12 +99,12 @@ class N26V1(Transformer):
     columns = COLUMNS_V1
     account_column = "account name"
 
-    def transform(self, rows: Sequence[RawRow]) -> list[ParsedRow]:
+    def parse(self, rows: Sequence[RawRow]) -> list[ParsedRow]:
         """Parse every row, then number identical rows so each gets its own id."""
         occurrences: Counter[str] = Counter()
         parsed = []
         for raw in rows:
-            row = self.transform_row(raw)
+            row = self.parse_row(raw)
             hashed = (
                 SPACE_TRANSFER_HASHED_COLUMNS
                 if row.entry_type in SPACE_TRANSFER.values()
@@ -118,7 +118,7 @@ class N26V1(Transformer):
             parsed.append(row)
         return parsed
 
-    def transform_row(self, raw: RawRow) -> ParsedRow:
+    def parse_row(self, raw: RawRow) -> ParsedRow:
         d = raw.data
         row = ParsedRow(raw.line_number)
         self.require(row, d, REQUIRED, "empty")

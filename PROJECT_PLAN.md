@@ -101,7 +101,7 @@ Two kinds of schema change, handled separately:
 
 - On intake, each file gets a **header fingerprint**: sha256 of the normalised column names *in order*
   plus the delimiter. BOM, case and surrounding whitespace don't count.
-- `etl/registry.py` maps fingerprints to a `Transformer` subclass that declares its institution,
+- `etl/registry.py` maps fingerprints to a `Parser` subclass that declares its institution,
   schema version and exact columns. Trade Republic's current export is
   `trade_republic.transactions_csv` **v1** (`TradeRepublicV1`). Code layout: [docs/architecture.md](docs/architecture.md).
 - **Unknown fingerprint → batch rejected at intake** with an `unknown_schema` flag that explains the

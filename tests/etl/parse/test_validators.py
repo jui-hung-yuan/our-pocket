@@ -1,6 +1,6 @@
 import pytest
 
-from our_pocket.etl.transform.validators import is_valid_iban, is_valid_isin
+from our_pocket.etl.parse.validators import is_valid_iban, is_valid_isin
 
 
 @pytest.mark.parametrize("isin", ["US0378331005", "GB0002634946", "AU0000XVGZA3"])

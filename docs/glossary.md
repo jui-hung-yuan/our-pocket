@@ -1,0 +1,59 @@
+# Glossary
+
+One word per idea, on screen, in docs and in code. A new idea gets a line here before it gets
+code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
+
+## Import
+
+| Term | Means | In code |
+|---|---|---|
+| export | The file a bank or broker gives us | `RawFile`; on disk in `data/raw/` |
+| format | A file type: CSV. Not an export's columns; that is its schema | `extract/` |
+| schema | One export's column layout, at a version. Our tables are the *database schema* (`db/schema.py`); `raw`, `staging`, `core` are *Postgres schemas*: always spelled out | `schema_id`, `schema_version` |
+| header fingerprint | Hash of the header that identifies a schema | `header_fingerprint` |
+| parser | Reads one schema into typed rows and flags | `Parser`, `parse/`, `parser_version` |
+| import | Verb only: run an export through the pipeline into a new batch | `ImportPipeline`, CLI `import` |
+| batch | One export imported into one account | `import_batch`, `BatchStore` |
+| stage | Store a batch's rows and flags without touching the ledger | `BatchStore.stage`, status `staged` |
+| commit / reject | End a batch's review: its new rows enter the ledger, or none do | statuses `committed`, `rejected` |
+| reject at intake | Refuse a file before parsing (unknown schema, wrong institution) | `reject_at_intake` |
+| review | Looking at a staged batch's flags before committing or rejecting it | Review page, `batch show` |
+| flag | Something about a row or file that can't be trusted as read: code, severity, message | `Flag`, `import_flag` |
+| severity | `error` blocks the commit, `warning` needs accepting, `info` is audit trail | `FLAG_SEVERITIES` |
+| duplicate | A row already in the ledger; skipped on commit | `duplicate_of`, flag `already_in_ledger` |
+| external id | A row's id at the source, unique per account | `external_id` |
+
+## Ledger
+
+| Term | Means | In code |
+|---|---|---|
+| raw row → staged row → ledger entry | One row in each layer: as read, as parsed, as committed | `raw_row`, `staged_row` (`ParsedRow` before it is stored), `ledger_entry` |
+| entry | What a person sees: one booking, in any layer. Not "transaction" | — |
+| account | One account at one institution; each N26 space is one | `account` |
+| institution | Trade Republic, N26 | `institution` |
+| space | An N26 sub-account, named in the export's `Account Name` | `export_account_name` |
+| household, member | The people sharing the ledger; every member sees every account | `household`, `person` |
+| owner, joint | The member an account belongs to; joint: no owner | `owner_person_id` NULL |
+| entry type | Our type, the same for every institution | `entry_type`, `ENTRY_TYPES` |
+| source type | The export's own type, kept beside it | `source_type` |
+| space transfer | Money moved between two N26 spaces: not income or spending | `space_transfer_in`, `_out` |
+| counterparty | The other side of a payment (N26 calls it "partner") | `counterparty_name`, `_iban` |
+| cash effect | The entry's net change to the account's cash | `cash_effect` |
+| unverified | A source type whose cash meaning isn't settled; its cash effect is NULL | flag `cash_semantics_unverified` |
+| position | Shares of one ISIN held in one account | `positions` |
+| asset class | Stock, ETF, …, as the export names it | `asset_class` |
+| at cost / at market | A position valued at what was paid (average cost), or at today's price | `CostBasis` |
+| balance | Cash in one account | `CashBalance` |
+| net worth | Cash plus positions, across accounts | Balances page "Total" |
+| snapshot | Cash and positions as an app shows them, typed in by hand | `AppSnapshot` |
+| reconciliation | The ledger checked against a snapshot | `ReconciliationService` |
+
+## Planned (V2)
+
+| Term | Means |
+|---|---|
+| category | Where money went (Groceries, Rent…), from a list we manage |
+| confidence | How sure a suggested category is |
+| unreviewed | A category no member has confirmed. Not "unverified", which is about cash |
+| correction | A changed field, stored with the original value, who and when |
+| stale | An account whose last batch is over 14 days old |

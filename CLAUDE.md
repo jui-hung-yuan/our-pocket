@@ -10,8 +10,10 @@
 ## Names
 - Full words for parameters and variables: `account`, `raw_file`, `instrument`, not `acct`,
   `raw`, `inst`. Short names only for tiny local scopes (`i`, `r` in a comprehension).
-- Functions and methods are verbs that say what they do (`reject_at_intake`, `ensure_not_loaded`).
+- Functions and methods are verbs that say what they do (`reject_at_intake`, `ensure_not_imported`).
 - Files and modules are named after the one thing they hold (`batch_store.py`, `trade_republic.py`).
+- Domain words come from [docs/glossary.md](docs/glossary.md): one word per idea, the same on screen,
+  in docs and in code. A new idea gets a glossary line before it gets code.
 
 ## Privacy
 - Real names, amounts, counts and export file names stay in `data/raw/` and `docs/private/`,

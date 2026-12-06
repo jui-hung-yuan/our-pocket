@@ -22,7 +22,7 @@ from our_pocket.db.schema import (
 )
 from our_pocket.etl.extract import RawFile
 from our_pocket.etl.models import ENTRY_FIELDS, Account, Flag, ParsedRow
-from our_pocket.etl.transform import Transformer
+from our_pocket.etl.parse import Parser
 
 
 class BatchError(Exception):
@@ -37,7 +37,7 @@ class InvalidBatchState(BatchError):
     pass
 
 
-class UnknownFormat(BatchError):
+class UnknownSchema(BatchError):
     """No registered schema matches the header, and there is no account to record it on."""
 
 
@@ -85,7 +85,7 @@ class BatchStore:
 
     # --- staging ------------------------------------------------------------------
 
-    def find_loaded(self, account: Account, raw_file: RawFile) -> Row[Any, Any] | None:
+    def find_imported(self, account: Account, raw_file: RawFile) -> Row[Any, Any] | None:
         """The (id, status) of the batch holding these bytes for `account`, unless rejected."""
         return self.conn.execute(
             select(import_batch.c.id, import_batch.c.status).where(
@@ -95,9 +95,9 @@ class BatchStore:
             )
         ).one_or_none()
 
-    def ensure_not_loaded(self, account: Account, raw_file: RawFile) -> None:
+    def ensure_not_imported(self, account: Account, raw_file: RawFile) -> None:
         """The same bytes may be staged again only after the earlier batch was rejected."""
-        existing = self.find_loaded(account, raw_file)
+        existing = self.find_imported(account, raw_file)
         if existing is not None:
             raise DuplicateFile(
                 f"this exact file is already batch {existing.id} ({existing.status}); "
@@ -105,7 +105,7 @@ class BatchStore:
             )
 
     def reject_at_intake(self, account: Account, raw_file: RawFile, flag: Flag) -> int:
-        """Record a file that was refused before transformation (audit trail)."""
+        """Record a file that was refused before parsing (audit trail)."""
         batch_id = self._insert_batch(
             account,
             raw_file,
@@ -133,16 +133,16 @@ class BatchStore:
         self,
         account: Account,
         raw_file: RawFile,
-        transformer: Transformer,
+        parser: Parser,
         parsed: list[ParsedRow],
     ) -> int:
         """Stage the file's rows with their parsed rows, in the same order."""
         batch_id = self._insert_batch(
             account,
             raw_file,
-            schema_id=transformer.schema_id,
-            schema_version=transformer.schema_version,
-            parser_version=transformer.parser_version,
+            schema_id=parser.schema_id,
+            schema_version=parser.schema_version,
+            parser_version=parser.parser_version,
             status="staged",
             row_count=len(raw_file.rows),
         )

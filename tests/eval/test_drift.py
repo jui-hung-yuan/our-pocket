@@ -175,9 +175,9 @@ def test_drift_is_rejected_at_intake_with_nothing_parsed(conn, institution, drif
 
 def _read(content: bytes) -> list[ParsedRow]:
     raw_file = CsvExtractor().extract(content, "export.csv")
-    transformer = REGISTRY.match(raw_file.signature)
-    assert transformer is not None, REGISTRY.explain_mismatch(raw_file.signature)
-    return transformer.transform(raw_file.rows)
+    parser = REGISTRY.match(raw_file.signature)
+    assert parser is not None, REGISTRY.explain_mismatch(raw_file.signature)
+    return parser.parse(raw_file.rows)
 
 
 def with_bom(export: Export) -> bytes:

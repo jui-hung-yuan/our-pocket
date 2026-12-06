@@ -1,4 +1,4 @@
-"""End-to-end: synthetic export → extract → transform → stage (flags) → commit → ledger."""
+"""End-to-end: synthetic export → extract → parse → stage (flags) → commit → ledger."""
 
 from decimal import Decimal
 
@@ -19,11 +19,11 @@ from our_pocket.etl.load import (
     CommitBlocked,
     DuplicateFile,
     InvalidBatchState,
-    UnknownFormat,
+    UnknownSchema,
 )
 from our_pocket.etl.models import Account
+from our_pocket.etl.parse.trade_republic import COLUMNS_V1
 from our_pocket.etl.pipeline import ImportPipeline
-from our_pocket.etl.transform.trade_republic import COLUMNS_V1
 from our_pocket.services import AccountService, LedgerService
 from our_pocket.synthetic.n26 import MAIN, SAVINGS, SHARED, SPACES, SyntheticN26
 from our_pocket.synthetic.trade_republic import SyntheticExport
@@ -285,7 +285,7 @@ def test_n26_still_needs_an_account(conn, synthetic_n26):
 
 
 def test_unknown_format_without_account_raises(conn):
-    with pytest.raises(UnknownFormat, match="closest known schema"):
+    with pytest.raises(UnknownSchema, match="closest known schema"):
         ImportPipeline(conn).run(b"Datum;Betrag\n2025-01-01;1\n", "bank.csv")
     assert _count(conn, import_batch) == 0
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from our_pocket.etl.transform.trade_republic import COLUMNS_V1
+from our_pocket.etl.parse.trade_republic import COLUMNS_V1
 from our_pocket.synthetic import FIXTURES
 
 ROOT = Path(__file__).resolve().parents[2]

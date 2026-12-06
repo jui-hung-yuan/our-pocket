@@ -10,7 +10,7 @@ Severity = Literal["error", "warning", "info"]
 
 @dataclass(frozen=True)
 class Account:
-    """The account a file is loaded into."""
+    """The account a file is imported into."""
 
     id: int
     name: str
@@ -44,7 +44,7 @@ class RawRow:
 
 @dataclass
 class ParsedRow:
-    """A transformer's typed reading of one raw row. Fields are None when unparseable."""
+    """A parser's typed reading of one raw row. Fields are None when unparseable."""
 
     line_number: int
     external_id: str | None = None

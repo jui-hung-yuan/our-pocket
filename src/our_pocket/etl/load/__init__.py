@@ -7,7 +7,7 @@ from our_pocket.etl.load.batch_store import (
     CommitResult,
     DuplicateFile,
     InvalidBatchState,
-    UnknownFormat,
+    UnknownSchema,
 )
 
 __all__ = [
@@ -19,5 +19,5 @@ __all__ = [
     "CommitResult",
     "DuplicateFile",
     "InvalidBatchState",
-    "UnknownFormat",
+    "UnknownSchema",
 ]

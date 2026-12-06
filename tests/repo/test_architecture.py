@@ -1,7 +1,7 @@
 """Layer rules from docs/architecture.md, checked on every test run.
 
 interfaces → services → etl → db
-etl.extract and etl.transform are pure: no database, no services.
+etl.extract and etl.parse are pure: no database, no services.
 """
 
 import ast
@@ -16,7 +16,7 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "our_pocket"
 # package → our_pocket packages (and third-party modules) it must not import
 FORBIDDEN = {
     "etl/extract": ("our_pocket.db", "our_pocket.services", "our_pocket.interfaces", "sqlalchemy"),
-    "etl/transform": (
+    "etl/parse": (
         "our_pocket.db",
         "our_pocket.services",
         "our_pocket.interfaces",

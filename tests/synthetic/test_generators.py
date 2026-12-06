@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from our_pocket.etl.extract.csv_extractor import normalise_column
-from our_pocket.etl.transform import n26
-from our_pocket.etl.transform.trade_republic import TYPE_MAP
-from our_pocket.etl.transform.validators import is_valid_iban, is_valid_isin
+from our_pocket.etl.parse import n26
+from our_pocket.etl.parse.trade_republic import TYPE_MAP
+from our_pocket.etl.parse.validators import is_valid_iban, is_valid_isin
 from our_pocket.synthetic import FIXTURES
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr

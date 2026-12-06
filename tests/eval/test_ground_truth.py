@@ -12,9 +12,9 @@ import pytest
 from our_pocket.etl.extract import CsvExtractor
 from our_pocket.etl.load import BatchStore
 from our_pocket.etl.models import ParsedRow
+from our_pocket.etl.parse.trade_republic import TYPE_MAP
 from our_pocket.etl.pipeline import ImportPipeline
 from our_pocket.etl.registry import default_registry
-from our_pocket.etl.transform.trade_republic import TYPE_MAP
 from our_pocket.services import AccountService, LedgerService
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr
@@ -25,9 +25,9 @@ REGISTRY = default_registry()
 
 def _read(content: bytes) -> list[ParsedRow]:
     raw_file = CsvExtractor().extract(content, "export.csv")
-    transformer = REGISTRY.match(raw_file.signature)
-    assert transformer is not None
-    return transformer.transform(raw_file.rows)
+    parser = REGISTRY.match(raw_file.signature)
+    assert parser is not None
+    return parser.parse(raw_file.rows)
 
 
 @pytest.fixture(scope="module", params=SEEDS, ids=lambda seed: f"seed{seed}")

@@ -10,7 +10,7 @@ from sqlalchemy.exc import OperationalError
 
 from our_pocket.db.schema import SCHEMAS
 from our_pocket.etl.models import Account
-from our_pocket.etl.transform import trade_republic
+from our_pocket.etl.parse import trade_republic
 from our_pocket.services import AccountService
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr

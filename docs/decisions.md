@@ -460,3 +460,15 @@ a rebuild (D-027); undoing a whole batch waits until single edits prove too slow
 **Why:** we import every two to four weeks, by hand; nothing runs unattended yet, so the app is
 where the reminder is seen. A scheduled reminder needs a host and comes with one.
 
+### D-040: One glossary; parser, batch and schema
+*2026-12-06*
+
+**Chose:** [docs/glossary.md](glossary.md) names each idea once. Where two words meant one thing,
+one won: **parser** (`Transformer` → `Parser`, `etl/transform/` → `etl/parse/`; the docs and
+`parser_version` already said parser), **batch** (also on screen; "import" is only the verb),
+**schema** (`FormatRegistry` → `SchemaRegistry`, `UnknownFormat` → `UnknownSchema`; format is the
+file type), and **space transfer**, **position**, **member**, **counterparty**. Supersedes the
+names in D-014.
+**Over:** keeping both words of each pair, defined in the glossary.
+**Why:** the same idea under two names slows every review. The code base is small, so renaming
+now is cheap; no column or stored value changed.

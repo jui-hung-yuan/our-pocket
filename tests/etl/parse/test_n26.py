@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from our_pocket.etl.models import RawRow
-from our_pocket.etl.transform.n26 import N26V1
+from our_pocket.etl.parse.n26 import N26V1
 
 PARSER = N26V1()
 NO_FX = {"original amount": "", "original currency": "", "exchange rate": ""}
@@ -30,7 +30,7 @@ def _row(line: int = 2, **overrides: str) -> RawRow:
 
 
 def _parse(raw: RawRow):
-    return PARSER.transform([raw])[0]
+    return PARSER.parse([raw])[0]
 
 
 def _codes(row) -> set[tuple[str, str]]:
@@ -122,7 +122,7 @@ def test_text_fields_map_to_counterparty_and_description():
 
 
 def test_identical_rows_get_occurrence_numbers():
-    first, second = PARSER.transform([_row(line=2), _row(line=3)])
+    first, second = PARSER.parse([_row(line=2), _row(line=3)])
     assert first.external_id.startswith("n26:")
     assert first.external_id.endswith(":1") and second.external_id.endswith(":2")
     assert first.external_id[:-2] == second.external_id[:-2]
@@ -139,7 +139,7 @@ def test_external_id_survives_a_space_rename():
 
 def test_occurrences_are_numbered_per_file():
     """A file goes into one account, so rows of another space must not collide with its own."""
-    main, other = PARSER.transform([_row(line=2), _row(line=3, **{"account name": "Deleted"})])
+    main, other = PARSER.parse([_row(line=2), _row(line=3, **{"account name": "Deleted"})])
     assert main.external_id.endswith(":1") and other.external_id.endswith(":2")
 
 

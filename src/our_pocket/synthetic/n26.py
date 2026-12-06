@@ -4,7 +4,7 @@ Three invented spaces: a personal main account, a shared space and a savings spa
 Money moves between them every month, and both legs of each move are recorded in
 `transfer_pairs`. The other member of the shared space also pays into it from a space
 of theirs that isn't exported, so those moves have one leg only. Values follow the real
-export's shape (see our_pocket.etl.transform.n26): signed `Amount (EUR)` without
+export's shape (see our_pocket.etl.parse.n26): signed `Amount (EUR)` without
 trailing zeros, unsigned `Original Amount` on card rows only, dates without times.
 """
 
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from our_pocket.etl.transform.validators import iban_check_digits
+from our_pocket.etl.parse.validators import iban_check_digits
 
 HEADER: tuple[str, ...] = (
     "Booking Date",

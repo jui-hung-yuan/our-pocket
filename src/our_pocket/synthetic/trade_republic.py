@@ -19,8 +19,8 @@ from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from our_pocket.etl.transform.trade_republic import COLUMNS_V1
-from our_pocket.etl.transform.validators import isin_check_digit
+from our_pocket.etl.parse.trade_republic import COLUMNS_V1
+from our_pocket.etl.parse.validators import isin_check_digit
 
 BERLIN = ZoneInfo("Europe/Berlin")
 # Real exports book these a day before the Berlin date of their timestamp (D-028).

@@ -111,7 +111,7 @@ class LedgerService:
     ) -> list[HistoryPoint]:
         """Cash and positions at cost at the end of every day with entries, oldest first,
         for one account, one institution's accounts, or all of them. Raises MissingBuys if
-        a sale is larger than the holding before it in its asset class."""
+        a sale is larger than the position before it in its asset class."""
         le = ledger_entry.c
         stmt = select(
             le.booking_date,
@@ -127,15 +127,15 @@ class LedgerService:
         costs: defaultdict[str, CostBasis] = defaultdict(CostBasis)
         for entry in self.conn.execute(self._for_account(stmt, account_name, institution)):
             cash += entry.cash_effect or 0
-            holding = (entry.account_id, entry.isin)
+            position = (entry.account_id, entry.isin)
             if entry.entry_type == "buy":
                 costs[entry.asset_class or ""].buy(
-                    holding,
+                    position,
                     entry.quantity,
                     -entry.cash_effect,  # fees included
                 )
             elif entry.entry_type == "sell":
-                costs[entry.asset_class or ""].sell(holding, -entry.quantity, entry.booking_date)
+                costs[entry.asset_class or ""].sell(position, -entry.quantity, entry.booking_date)
             by_class = {asset_class: c.total for asset_class, c in costs.items() if c.total}
             point = HistoryPoint(entry.booking_date, cash, by_class)
             if points and points[-1].day == point.day:

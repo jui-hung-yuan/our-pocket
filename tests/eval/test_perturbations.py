@@ -29,7 +29,7 @@ from our_pocket.synthetic import trade_republic as synth_tr
 Rows = list[dict[str, str]]
 Mutation = dict[str, str] | Callable[[Rows, int], None]
 
-TRANSFORM_SOURCES = Path(__file__).resolve().parents[2] / "src/our_pocket/etl/transform"
+PARSER_SOURCES = Path(__file__).resolve().parents[2] / "src/our_pocket/etl/parse"
 REGISTRY = default_registry()
 CLEAN_TRADE_REPUBLIC = synth_tr.generate(seed=42)
 CLEAN_N26 = synth_n26.generate(seed=42)
@@ -284,9 +284,9 @@ def _mutate(rows: Rows, index: int, mutation: Mutation) -> None:
 
 def _read(content: bytes) -> list[ParsedRow]:
     raw_file = CsvExtractor().extract(content, "planted.csv")
-    transformer = REGISTRY.match(raw_file.signature)
-    assert transformer is not None
-    return transformer.transform(raw_file.rows)
+    parser = REGISTRY.match(raw_file.signature)
+    assert parser is not None
+    return parser.parse(raw_file.rows)
 
 
 def plant_trade_republic(defect: Defect) -> tuple[list[ParsedRow], int]:
@@ -363,13 +363,13 @@ def _codes_in(path: Path) -> set[str]:
 def test_every_row_flag_the_parsers_can_raise_has_a_planted_defect():
     """A new check without a planted defect fails here. Shared checks (base.py) need a
     defect in either institution."""
-    shared = _codes_in(TRANSFORM_SOURCES / "base.py")
+    shared = _codes_in(PARSER_SOURCES / "base.py")
     planted = {
         "trade_republic": {d.expected[1] for d in TRADE_REPUBLIC_DEFECTS if d.expected},
         "n26": {d.expected[1] for d in N26_DEFECTS if d.expected},
     }
     for institution, codes in planted.items():
-        own = _codes_in(TRANSFORM_SOURCES / f"{institution}.py") - NOT_PLANTABLE
+        own = _codes_in(PARSER_SOURCES / f"{institution}.py") - NOT_PLANTABLE
         assert own - codes == set(), institution
     assert shared - set().union(*planted.values()) == set()
     assert len(TRADE_REPUBLIC_DEFECTS) + len(N26_DEFECTS) >= 30
