@@ -293,7 +293,7 @@ def plant_trade_republic(defect: Defect) -> tuple[list[ParsedRow], int]:
     rows = [dict(r) for r in CLEAN_TRADE_REPUBLIC.rows]
     index = _first(rows, "type", defect)
     _mutate(rows, index, defect.mutation)
-    return _read(synth_tr.SyntheticExport(rows=rows, holdings={}).to_csv_bytes()), index
+    return _read(synth_tr.SyntheticExport(rows=rows, positions={}).to_csv_bytes()), index
 
 
 def plant_n26(defect: Defect) -> tuple[list[ParsedRow], int]:

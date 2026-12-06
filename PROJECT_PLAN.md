@@ -14,7 +14,7 @@ is only as good as the ledger underneath.
 | # | Problem | User | Input | Output | Success check |
 |---|---|---|---|---|---|
 | **P1** | **Trustworthy ingestion of institution exports** | A household with accounts at German banks and brokers | Trade Republic transaction CSV, N26 CSV, each in whatever format version the institution ships that month | Typed, validated ledger rows (date, type, ISIN, quantity, price, amount, fee, tax, currency, FX), each traceable to its file and line | 100% field accuracy on synthetic ground truth; **0 unflagged errors** on planted perturbations; every unknown format refused at intake, never guessed; positions match the broker's own position list |
-| **P2** | **Ledger consolidation** | Same household | Ledger rows from all accounts | One ledger where space transfers between N26 spaces are flagged and overlapping exports don't double-count | Every planted space move flagged, nothing else; re-importing any export changes nothing; net worth never double-counts |
+| **P2** | **Ledger consolidation** | Same household | Ledger rows from all accounts | One ledger where space transfers between N26 spaces are flagged and overlapping exports don't double-count | Every planted space transfer flagged, nothing else; re-importing any export changes nothing; net worth never double-counts |
 
 P3 (categorisation), P4 (subscription detection) and P5 (household Q&A agent) come in V2 and V3.
 
@@ -28,7 +28,7 @@ A version's scope (§7) should trace to these; a plan item with no story needs o
 |---|---|---|---|
 | U1 | to import Trade Republic and N26 exports into one ledger | every account is in one place | V1 ✅ |
 | U2 | a file in a changed format refused, with the change named | a misread never reaches the ledger | V1 ✅ |
-| U3 | to see each flagged row next to its original line, then accept or reject the batch | nothing enters unreviewed | V1 ✅ |
+| U3 | to see each flagged row next to its original line, then commit or reject the batch | nothing enters unreviewed | V1 ✅ |
 | U4 | to import overlapping exports | nothing counts twice | V1 ✅ |
 | U5 | space transfers kept apart from income and spending | spending isn't inflated | V1 ✅ (flagged) |
 | U6 | to check the ledger against the app's own cash and positions | I know it's right | V1 ✅ |
@@ -37,7 +37,7 @@ A version's scope (§7) should trace to these; a plan item with no story needs o
 | U9 | to see every batch, whatever its status, with its row counts | I can tell what came from where | V2 |
 | U10 | to upload an export in the app | I don't need the command line | V2 |
 | U11 | one review of each batch's new entries, showing per row whether it was read correctly and how sure its category is, the rows needing most attention first | every entry is seen once, in a few minutes a month; read errors block the import, unconfirmed categories don't | V2 |
-| U12 | on a first import, to review the latest months closely and accept older ones in bulk, marked unreviewed | years of history don't have to be checked in one sitting | V2 |
+| U12 | on a first import, to review the latest months closely and commit older ones in bulk, their categories unreviewed | years of history don't have to be checked in one sitting | V2 |
 | U13 | to correct any field of an entry, before or after commit, keeping the original value | a mistake costs one edit, not a reset ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)) | V2 |
 | U14 | spending and income by category, per month, with how much is still unreviewed | I see where the money goes | V2 |
 | U15 | to add, rename, merge and remove categories, starting from a list we define | the categories fit how we think about money, and existing entries follow a change | V2 |
@@ -193,7 +193,7 @@ meaning as cash would close a cash gap: that settled Q1 ([D-026](docs/decisions.
 | Version | Scope | Payoff |
 |---|---|---|
 | **V1: Trustworthy ledger** | §2 | Cash + positions chart from real data, reconciled to the broker |
-| **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); freshness per account, red after 14 days, in the app ([D-039](docs/decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)); batch history (every batch, any status); upload in the app, then one review of data and categories, older months accepted in bulk on a first import; entry corrections, original kept ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows); spending by category; managing categories; daily prices and net worth at market; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
+| **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); freshness per account, red after 14 days, in the app ([D-039](docs/decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)); batch history (every batch, any status); upload in the app, then one review of data and categories, older months accepted in bulk on a first import; entry corrections, original kept ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows); spending by category; managing categories; daily prices and net worth at market; zero-cost positions shown (a buy at no cost still holds shares); the By-account table split by asset class; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
 | **V3: Household + agent** | Both members import and see every account ([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security)); read-only MCP/SQL tools; a FastAPI service over the services once a second client (the agent) needs them ([D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later)); Q&A eval; subscriptions | "What did we spend on subscriptions in Q3?" |
 
 **V3 prerequisites and shape:**

@@ -47,7 +47,7 @@ def test_identifiers_are_valid_and_invented(synthetic):
     for instrument in synth_tr.INSTRUMENTS:
         assert is_valid_isin(instrument.isin)
     assert is_valid_iban(synth_tr.OWNER_IBAN)
-    assert all(q > 0 for q in synthetic.holdings.values())
+    assert all(q > 0 for q in synthetic.positions.values())
 
 
 # --- N26 ---------------------------------------------------------------------------

@@ -129,7 +129,7 @@ account = Table(
     metadata,
     _id(),
     Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
-    # NULL owner means a joint account, visible to the whole household.
+    # NULL owner means a joint account.
     Column("owner_person_id", BigInteger, ForeignKey("core.person.id")),
     Column("institution", Text, nullable=False),
     Column("name", Text, nullable=False, unique=True),

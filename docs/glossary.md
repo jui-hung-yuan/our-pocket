@@ -54,6 +54,6 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 |---|---|
 | category | Where money went (Groceries, Rent…), from a list we manage |
 | confidence | How sure a suggested category is |
-| unreviewed | A category no member has confirmed. Not "unverified", which is about cash |
+| unreviewed | An entry whose category no member has confirmed, e.g. committed in bulk. Not "unverified", which is about cash |
 | correction | A changed field, stored with the original value, who and when |
-| stale | An account whose last batch is over 14 days old |
+| stale | An account with no committed batch in the last 14 days |

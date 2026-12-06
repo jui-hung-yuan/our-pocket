@@ -288,7 +288,7 @@ pipeline picks the extractor by file type. This is where LLM extraction and its 
 
 **Agent tools (V3):** `interfaces/agent_tools.py` (or an MCP server) exposes `LedgerService`
 methods as tools. Tools are read-only and go through services, never through `etl/` or raw SQL.
-Row-level security in Postgres then limits each household member to their own rows.
+Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-every-account-no-row-level-security)).
 
 ## 7. Module map
 

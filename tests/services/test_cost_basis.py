@@ -34,7 +34,7 @@ def test_selling_everything_leaves_no_cost_behind():
     assert cost.total == 0  # exactly, not a rounding remainder
 
 
-def test_holdings_are_kept_apart_by_key():
+def test_positions_are_kept_apart_by_key():
     cost = CostBasis()
     cost.buy(("TR 1", "X"), Decimal(1), Decimal("10"))
     cost.buy(("TR 2", "X"), Decimal(1), Decimal("30"))

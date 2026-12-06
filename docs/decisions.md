@@ -12,6 +12,8 @@ The data is small and transactional (thousands of rows a year), and row-level se
 inside the database rather than in prompts. BigQuery is a GCP-only warehouse built for scale this
 project doesn't have.
 
+*Row-level security superseded by D-037: every member sees every account.*
+
 ### D-002: V1 is CSV only
 *2026-11-19*
 
@@ -111,6 +113,8 @@ New entry types are expected as more institutions are added.
 V1 has one user, but adding ownership columns to a populated ledger later means a data migration.
 `owner_person_id = NULL` means a joint account. Row-level security policies come in V3.
 
+*Superseded by D-037: every member sees every account; no row-level security.*
+
 ### D-012: Raw rows stored losslessly as JSONB strings
 *2026-11-19*
 
@@ -139,6 +143,8 @@ stage makes the data flow visible and lets agent tools (V3) depend on `services/
 import machinery. Extractors are per format because Trade Republic and N26 are both CSV: what
 differs is the meaning of columns, which is transformation. The layer rules are enforced by
 `tests/repo/test_architecture.py`.
+
+*Names superseded by D-040: `Transformer` is `Parser`, `etl/transform/` is `etl/parse/`.*
 
 ### D-015: One `make check`; real-data guard by content, not just by path
 *2026-11-20*
@@ -455,7 +461,8 @@ a rebuild (D-027); undoing a whole batch waits until single edits prove too slow
 ### D-039: An account is stale after 14 days, shown in the app only
 *2026-12-06*
 
-**Chose:** an account whose last import is over 14 days old shows red in the app.
+**Chose:** an account with no committed batch in the last 14 days shows red in the app; staged
+and rejected batches don't count, since nothing of theirs reached the ledger.
 **Over:** a scheduled reminder by email or push.
 **Why:** we import every two to four weeks, by hand; nothing runs unattended yet, so the app is
 where the reminder is seen. A scheduled reminder needs a host and comes with one.

@@ -86,7 +86,7 @@ def test_a_raw_field_named_like_a_flag_column_does_not_overwrite_it():
 def test_errors_leave_only_rejecting(app_database, tr_account, synthetic):
     rows = [dict(r) for r in synthetic.rows]
     rows[3]["amount"] = "not-a-number"
-    batch_id = _stage(app_database, tr_account, SyntheticExport(rows=rows, holdings={}))
+    batch_id = _stage(app_database, tr_account, SyntheticExport(rows=rows, positions={}))
     page = AppTest.from_function(_page, default_timeout=10).run()
     assert "block the commit" in page.error[0].value
     assert [b.label for b in page.button] == ["Reject"]
@@ -99,7 +99,7 @@ def test_errors_leave_only_rejecting(app_database, tr_account, synthetic):
 
 def test_each_staged_batch_can_be_picked(app_database, tr_account, synthetic):
     first = _stage(
-        app_database, tr_account, SyntheticExport(rows=synthetic.rows[:10], holdings={}), "a.csv"
+        app_database, tr_account, SyntheticExport(rows=synthetic.rows[:10], positions={}), "a.csv"
     )
     second = _stage(app_database, tr_account, synthetic, "b.csv")
     page = AppTest.from_function(_page, default_timeout=10).run()

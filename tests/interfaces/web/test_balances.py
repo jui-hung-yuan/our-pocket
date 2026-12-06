@@ -244,7 +244,7 @@ def test_a_commit_elsewhere_shows_without_a_restart(app_database, tr_account, sy
     _commit(
         app_database,
         tr_account,
-        SyntheticExport(rows=synthetic.rows[:20], holdings={}).to_csv_bytes(),
+        SyntheticExport(rows=synthetic.rows[:20], positions={}).to_csv_bytes(),
     )
     page = AppTest.from_function(_page, default_timeout=10).run()
     first = _metrics(page)["Total"]
@@ -258,7 +258,7 @@ def test_a_commit_elsewhere_shows_without_a_restart(app_database, tr_account, sy
 def test_missing_buys_are_shown_not_crashed(app_database, tr_account, synthetic):
     sold = next(r["symbol"] for r in synthetic.rows if r["type"] == "SELL")
     rows = [r for r in synthetic.rows if not (r["type"] == "BUY" and r["symbol"] == sold)]
-    _commit(app_database, tr_account, SyntheticExport(rows=rows, holdings={}).to_csv_bytes())
+    _commit(app_database, tr_account, SyntheticExport(rows=rows, positions={}).to_csv_bytes())
     page = AppTest.from_function(_page, default_timeout=10).run()
     assert not page.exception
     assert "Positions at cost can't be computed" in page.error[0].value

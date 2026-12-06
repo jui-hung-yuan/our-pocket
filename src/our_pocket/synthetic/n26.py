@@ -1,9 +1,9 @@
 """Synthetic N26 transaction exports (file schema v1), one per space.
 
 Three invented spaces: a personal main account, a shared space and a savings space.
-Money moves between them every month, and both legs of each move are recorded in
+Money goes between them every month, and both legs of each space transfer are recorded in
 `transfer_pairs`. The other member of the shared space also pays into it from a space
-of theirs that isn't exported, so those moves have one leg only. Values follow the real
+of theirs that isn't exported, so those space transfers have one leg only. Values follow the real
 export's shape (see our_pocket.etl.parse.n26): signed `Amount (EUR)` without
 trailing zeros, unsigned `Original Amount` on card rows only, dates without times.
 """
@@ -194,7 +194,9 @@ class _Generator:
             original=(price, "EUR", Decimal(1)),
         )
 
-    def move(self, day: date, source: str, target: str, amount: Decimal, reference: str) -> None:
+    def transfer_between_spaces(
+        self, day: date, source: str, target: str, amount: Decimal, reference: str
+    ) -> None:
         debit = self._emit(
             day, source, "Debit Transfer", -amount, partner=(target, ""), reference=reference
         )
@@ -226,7 +228,9 @@ def generate(seed: int = 42, months: int = 14, start: date = date(2025, 1, 1)) -
         g._emit(first, MAIN, "Credit Transfer", Decimal(2500), partner=EMPLOYER, reference="Salary")
         g._emit(first + timedelta(days=2), MAIN, "Direct Debit", Decimal(-85), partner=ENERGY)
         g._emit(first + timedelta(days=4), MAIN, "Direct Debit", Decimal("-29.99"), partner=TELECOM)
-        g.move(first + timedelta(days=1), MAIN, SHARED, Decimal(600), "Household")
+        g.transfer_between_spaces(
+            first + timedelta(days=1), MAIN, SHARED, Decimal(600), "Household"
+        )
         g._emit(
             first + timedelta(days=1),
             SHARED,
@@ -235,7 +239,9 @@ def generate(seed: int = 42, months: int = 14, start: date = date(2025, 1, 1)) -
             partner=(OTHER_MEMBER_MAIN, ""),
             reference="Household",
         )
-        g.move(first + timedelta(days=3), SHARED, SAVINGS, Decimal(rng.choice((100, 150, 200))), "")
+        g.transfer_between_spaces(
+            first + timedelta(days=3), SHARED, SAVINGS, Decimal(rng.choice((100, 150, 200))), ""
+        )
 
         for _ in range(6):
             g.card(

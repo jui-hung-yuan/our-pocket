@@ -41,6 +41,7 @@ def _imports(path: Path) -> set[str]:
 
 @pytest.mark.parametrize("package, forbidden", FORBIDDEN.items())
 def test_layer_rules(package, forbidden):
+    assert (SRC / package).is_dir(), f"{package} is gone; update FORBIDDEN"  # else nothing runs
     violations = [
         f"{path.relative_to(SRC)} imports {name}"
         for path in (SRC / package).rglob("*.py")
