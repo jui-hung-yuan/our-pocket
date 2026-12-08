@@ -5,6 +5,12 @@ so no interface ever builds SQL itself.
 """
 
 from our_pocket.services.accounts import AccountNotFound, AccountService
+from our_pocket.services.batches import (
+    STALE_AFTER_DAYS,
+    AccountFreshness,
+    BatchService,
+    BatchSummary,
+)
 from our_pocket.services.cost_basis import MissingBuys
 from our_pocket.services.ledger import CashBalance, HistoryPoint, LedgerService
 from our_pocket.services.reconciliation import (
@@ -14,9 +20,13 @@ from our_pocket.services.reconciliation import (
 )
 
 __all__ = [
+    "STALE_AFTER_DAYS",
+    "AccountFreshness",
     "AccountNotFound",
     "AccountService",
     "AppSnapshot",
+    "BatchService",
+    "BatchSummary",
     "CashBalance",
     "HistoryPoint",
     "LedgerService",

@@ -22,6 +22,10 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | severity | `error` blocks the commit, `warning` needs accepting, `info` is audit trail | `FLAG_SEVERITIES` |
 | duplicate | A row already in the ledger; skipped on commit | `duplicate_of`, flag `already_in_ledger` |
 | external id | A row's id at the source, unique per account | `external_id` |
+| data through | The latest booking date in a batch's rows; for an account, in its committed batches | `data_through` |
+| freshness | Per account: days since its last committed batch, data through, batches to review | `AccountFreshness`, `BatchService.freshness` |
+| stale | An account with no committed batch in the last 14 days ([D-039](decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)) | `is_stale`, `STALE_AFTER_DAYS` |
+| batch history | Every batch of the household, whatever its status | `BatchService.history`, Imports page |
 
 ## Ledger
 
@@ -57,4 +61,3 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | confidence | How sure the LLM is of a suggested subcategory: high, middle or low. Only high counts as looks right; low counts as no suggestion ([D-043](decisions.md#d-043-the-llm-rates-each-suggestion-high-middle-or-low-spending-counts-suggestions)) |
 | unreviewed | An entry whose category no member has confirmed, e.g. committed in bulk. Not "unverified", which is about cash |
 | correction | A changed field, stored with the original value, who and when |
-| stale | An account with no committed batch in the last 14 days |
