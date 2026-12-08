@@ -319,6 +319,7 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
 | `interfaces/cli.py` | `our-pocket` command line |
 | `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `database.py` one connection per request, `responses.py` what it sends, `routes/` one router per resource |
-| `interfaces/web/` | Streamlit app (`make app`): Balances and Review pages (D-032) |
+| `interfaces/web/` | Streamlit app (`make streamlit`): Balances and Review pages until they move to React (D-032) |
+| `frontend/` | React app (`make app`, D-042): one folder per screen in `src/pages/`, API types generated into `src/api/schema.ts` |
 | `synthetic/trade_republic.py` | Seeded generator for Trade Republic test exports |
 | `synthetic/n26.py` | Seeded generator for N26 exports: three spaces, space transfers between them, and one-legged ones from another member's space |

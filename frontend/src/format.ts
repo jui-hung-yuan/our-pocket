@@ -19,3 +19,10 @@ export function formatDay(isoDate: string): string {
 export function formatCount(count: number): string {
   return counts.format(count);
 }
+
+const INSTITUTIONS: Record<string, string> = { trade_republic: "Trade Republic", n26: "N26" };
+
+/** An institution as stored ("trade_republic") by its own name. */
+export function formatInstitution(institution: string): string {
+  return INSTITUTIONS[institution] ?? institution;
+}

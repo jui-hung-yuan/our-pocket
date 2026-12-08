@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { formatCount, formatDay, formatDaysSince } from "./format";
+import { formatCount, formatDay, formatDaysSince, formatInstitution } from "./format";
 
 describe("formatDaysSince", () => {
   test("an account never committed says so", () => expect(formatDaysSince(null)).toBe("Never"));
@@ -17,4 +17,13 @@ describe("formatDay", () => {
 
 describe("formatCount", () => {
   test("US thousands separator", () => expect(formatCount(1234)).toBe("1,234"));
+});
+
+describe("formatInstitution", () => {
+  test("known institutions by their own name", () => {
+    expect(formatInstitution("trade_republic")).toBe("Trade Republic");
+    expect(formatInstitution("n26")).toBe("N26");
+  });
+  test("an unknown one as stored, not blank", () =>
+    expect(formatInstitution("comdirect")).toBe("comdirect"));
 });

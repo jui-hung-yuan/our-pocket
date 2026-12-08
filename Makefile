@@ -65,7 +65,13 @@ reset-db:  ## DELETE everything in the app database `pocket`, then migrate (re-i
 		-c "DROP SCHEMA IF EXISTS raw, staging, core CASCADE" -c "DROP TABLE IF EXISTS alembic_version"
 	uv run alembic upgrade head
 
-app:  ## the browser app on http://localhost:8501: balances and the review of staged batches
+app: frontend/node_modules  ## the React app on http://localhost:5173, its API on :8000; Ctrl-C stops both
+	trap 'kill 0' INT TERM EXIT; \
+	uv run uvicorn our_pocket.interfaces.api.app:create_app --factory --port 8000 --reload & \
+	(cd frontend && npm run dev) & \
+	wait
+
+streamlit:  ## the Streamlit app on http://localhost:8501: balances and review, until they move to React
 	uv run streamlit run src/our_pocket/interfaces/web/app.py
 
 synthetic:  ## regenerate every committed file under data/synthetic/
