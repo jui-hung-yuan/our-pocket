@@ -39,14 +39,16 @@ A version's scope (§7) should trace to these; a plan item with no story needs o
 | U11 | one review of each batch's new entries, showing per row whether it was read correctly and how sure its category is, the rows needing most attention first | every entry is seen once, in a few minutes a month; read errors block the import, unconfirmed categories don't | V2 |
 | U12 | on a first import, to review the latest months closely and commit older ones in bulk, their categories unreviewed | years of history don't have to be checked in one sitting | V2 |
 | U13 | to correct any field of an entry, before or after commit, keeping the original value | a mistake costs one edit, not a reset ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)) | V2 |
-| U14 | spending and income by category, per month, with how much is still unreviewed | I see where the money goes | V2 |
-| U15 | to add, rename, merge and remove categories, starting from a list we define | the categories fit how we think about money, and existing entries follow a change | V2 |
-| U16 | when removing a category still in use, to choose where its entries go, or leave them uncategorised | no entry silently loses its category | V2 |
-| U17 | net worth at market value, with gain or loss per position | I see what we own today, not what we paid | V2 |
-| U18 | to import comdirect exports | that account is in the ledger too | V2 |
-| U19 | as the builder: to know when an LLM categorises better than rules, and at what cost | I learn where GenAI earns its place | V2 |
-| U20 | a list of subscriptions with their yearly cost | I can cancel what we don't use | V3 |
-| U21 | to ask questions in plain language | I get answers the views don't show | V3 |
+| U14 | spending by category per month, each opening into its subcategories, unreviewed entries counted under their suggested subcategory and marked | I see where the money goes, roughly or in detail | V2 |
+| U15 | to add, rename, move, merge and remove categories and subcategories, starting from a list we define | the categories fit how we think about money, and existing entries follow a change | V2 |
+| U16 | to pick only a subcategory for an entry, its category following | categorising is one choice, and totals add up by category ([D-041](docs/decisions.md#d-041-two-level-categories-an-entry-gets-a-subcategory-only)) | V2 |
+| U17 | when removing a subcategory still in use, to choose where its entries go, or leave them uncategorised | no entry silently loses its category | V2 |
+| U18 | to see which counterparties land in each subcategory | I can spot a rule or suggestion that files money in the wrong place | later |
+| U19 | net worth at market value, with gain or loss per position | I see what we own today, not what we paid | V2 |
+| U20 | to import comdirect exports | that account is in the ledger too | V2 |
+| U21 | as the builder: to know when an LLM categorises better than rules, and at what cost | I learn where GenAI earns its place | V2 |
+| U22 | a list of subscriptions with their yearly cost | I can cancel what we don't use | V3 |
+| U23 | to ask questions in plain language | I get answers the views don't show | V3 |
 
 ## 2. V1: Trustworthy ledger
 
@@ -193,7 +195,7 @@ meaning as cash would close a cash gap: that settled Q1 ([D-026](docs/decisions.
 | Version | Scope | Payoff |
 |---|---|---|
 | **V1: Trustworthy ledger** | §2 | Cash + positions chart from real data, reconciled to the broker |
-| **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); freshness per account, red after 14 days, in the app ([D-039](docs/decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)); batch history (every batch, any status); upload in the app, then one review of data and categories, older months accepted in bulk on a first import; entry corrections, original kept ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows); spending by category; managing categories; daily prices and net worth at market; zero-cost positions shown (a buy at no cost still holds shares); the By-account table split by asset class; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
+| **V2: Categorise and value** | Asset split at cost ✅ ([D-036](docs/decisions.md#d-036-positions-are-split-by-the-exports-asset-class)); freshness per account, red after 14 days, in the app ([D-039](docs/decisions.md#d-039-an-account-is-stale-after-14-days-shown-in-the-app-only)); batch history (every batch, any status); upload in the app, then one review of data and categories, older months accepted in bulk on a first import; entry corrections, original kept ([D-038](docs/decisions.md#d-038-corrections-may-change-any-field-and-keep-the-original)); categorisation (classical baseline vs LLM on low-confidence rows, cost per 1,000 rows; the LLM rates each suggestion high, middle or low, [D-043](docs/decisions.md#d-043-the-llm-rates-each-suggestion-high-middle-or-low-spending-counts-suggestions)); spending by category and subcategory; managing two-level categories ([D-041](docs/decisions.md#d-041-two-level-categories-an-entry-gets-a-subcategory-only)); daily prices and net worth at market; zero-cost positions shown (a buy at no cost still holds shares); the By-account table split by asset class; comdirect CSV; PDF/LLM extraction reconsidered with the CSV parser as ground truth | Benchmark table: when GenAI beats rules |
 | **V3: Household + agent** | Both members import and see every account ([D-037](docs/decisions.md#d-037-the-household-sees-every-account-no-row-level-security-for-now)); read-only MCP/SQL tools; a FastAPI service over the services once a second client (the agent) needs them ([D-032](docs/decisions.md#d-032-one-local-streamlit-app-for-balances-and-review-no-stored-aggregates-fastapi-later)); Q&A eval; subscriptions | "What did we spend on subscriptions in Q3?" |
 
 **V3 prerequisites and shape:**

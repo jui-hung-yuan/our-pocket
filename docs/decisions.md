@@ -481,3 +481,64 @@ names in D-014.
 **Over:** keeping both words of each pair, defined in the glossary.
 **Why:** the same idea under two names slows every review. The code base is small, so renaming
 now is cheap; no column or stored value changed.
+
+### D-041: Two-level categories; an entry gets a subcategory only
+*2026-12-06*
+
+**Chose:** categories hold subcategories (Food › Groceries, Housing › Rent). An entry is set to a
+subcategory, and its category follows; moving a subcategory to another category moves its
+entries' totals with it. Transfers and Investments are set from the entry type (space
+transfers, buys and sells) and, with Income, left out of spending. No subcategory means
+uncategorised, not a category of its own. Starter list:
+
+| Category | Subcategories |
+|---|---|
+| Housing | Rent; Utilities (power/gas/water); Internet & phone; Home insurance; Furniture & household |
+| Food | Groceries; Restaurants & cafés; Delivery |
+| Transport | Public transport; Taxi & ride-hailing; Car & fuel; Bike |
+| Shopping | Clothing; Electronics; General / online retail |
+| Health | Pharmacy; Doctor & therapy; Health insurance; Fitness |
+| Leisure | Entertainment & events; Hobbies; Travel & holidays |
+| Subscriptions | Streaming & media; Software & cloud; Memberships |
+| Pets | Food & supplies; Vet |
+| Admin & fees | Bank fees; Taxes; Government & fees; Insurance (other) |
+| Gifts & giving | Gifts; Donations |
+| Income | Salary; Benefits; Interest; Dividends; Refunds; Other income |
+| Transfers | Between own accounts / spaces; To/from household member |
+| Investments | Buy; Sell; Savings plan |
+
+**Over:** one flat list, or setting both levels on each entry.
+**Why:** one choice per entry is the least review work, and totals by category can't disagree
+with their subcategories when they are derived from them.
+
+### D-042: Light, lean UI from design.md; shadcn/ui and Tailwind
+*2026-12-06*
+
+**Chose:** one light theme, numbers before words, one accent, row actions behind a handle;
+the rules live in [design.md](design.md) and every repeated fix is added there. The app will
+be React with shadcn/ui, Tailwind and Recharts; the mockups use the same token names.
+**Over:** the Streamlit look (D-032), and a dark theme.
+**Why:** the first all-in-one mockup had too many words and buttons; screens built to a short
+rulebook, and checked against it, stayed lean. Supersedes the Streamlit app of D-032 once the
+React app replaces it.
+
+### D-043: The LLM rates each suggestion high, middle or low; spending counts suggestions
+*2026-12-08*
+
+**Chose:** the LLM returns a subcategory and a confidence of high, middle or low. High shows as
+looks right; middle stays to check and unreviewed; low counts as no suggestion. Spending counts an
+unreviewed entry under its suggested subcategory, marked "N unreviewed"; only entries without a
+suggestion are uncategorised. The V2 benchmark checks each level against confirmed entries.
+**Over:** a numeric score with cut-offs, and a separate Unreviewed bucket in spending.
+**Why:** three words are easier to ask for and to check than a number a model tends to
+overstate. Counting by suggestion shows where the money most likely went, and the marker says
+how much of it is still a guess.
+
+### D-044: Mockups stay local
+*2026-12-08*
+
+**Chose:** the clickable HTML mockups live in `docs/mockups/`, ignored by git; what they settled
+is written into [design.md](design.md), the stories and the decisions.
+**Over:** committing them next to the code.
+**Why:** they are throwaway sketches that drift from the React app once it exists; the rules
+and decisions they produced are what needs to last.

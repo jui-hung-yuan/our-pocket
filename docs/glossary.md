@@ -52,8 +52,9 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 
 | Term | Means |
 |---|---|
-| category | Where money went (Groceries, Rent…), from a list we manage |
-| confidence | How sure a suggested category is |
+| category | A group of subcategories (Food, Housing…), from a list we manage. Follows from the subcategory; never set on an entry |
+| subcategory | What an entry is set to (Food › Groceries). No subcategory: uncategorised, needs review |
+| confidence | How sure the LLM is of a suggested subcategory: high, middle or low. Only high counts as looks right; low counts as no suggestion ([D-043](decisions.md#d-043-the-llm-rates-each-suggestion-high-middle-or-low-spending-counts-suggestions)) |
 | unreviewed | An entry whose category no member has confirmed, e.g. committed in bulk. Not "unverified", which is about cash |
 | correction | A changed field, stored with the original value, who and when |
 | stale | An account with no committed batch in the last 14 days |

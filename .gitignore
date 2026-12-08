@@ -7,6 +7,9 @@ data/*
 # --- Personal notes: job search, not part of the project ---------------------
 docs/private/
 
+# --- Clickable mockups: local sketches (D-044) ------------------------------
+docs/mockups/
+
 # --- Secrets ------------------------------------------------------------------
 .env
 .env.*
