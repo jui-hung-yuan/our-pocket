@@ -395,6 +395,7 @@ needing a frontend: it earns its place when another program reads the data, like
 a stored layer of daily balances (it would go stale after every import and repeat the logic).
 **Why:** one app covers V1 items 5 and 6. Computing history takes milliseconds at this size;
 revisit stored aggregates when it doesn't, or when a tool other than this code reads the database.
+*FastAPI brought forward by D-045: the React app is that second client.*
 
 ### D-033: Conventional Commits and one pull request template
 *2026-11-26*
@@ -542,3 +543,16 @@ is written into [design.md](design.md), the stories and the decisions.
 **Over:** committing them next to the code.
 **Why:** they are throwaway sketches that drift from the React app once it exists; the rules
 and decisions they produced are what needs to last.
+
+### D-045: A thin FastAPI over services, for the React app
+*2026-12-08*
+
+**Chose:** `interfaces/api/`, FastAPI routes under `/api` that call `services/` and return their
+results; it reaches no `etl/` or tables directly. Local only. In development Vite proxies `/api`
+to it and `make app` starts both; later FastAPI serves the built app on one port. The frontend's
+types are generated from its OpenAPI schema (`make api-types`), and `make check` fails when they
+are out of date.
+**Over:** building V2 screens in Streamlit first; hand-written TypeScript types; routes reading
+`BatchStore` directly.
+**Why:** the React app (D-042) can't read Postgres, so it is the second client D-032 waited for.
+Going through services keeps one rule per idea for the app and, later, the agent.

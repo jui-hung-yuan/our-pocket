@@ -24,6 +24,8 @@ FORBIDDEN = {
     ),
     "etl": ("our_pocket.services", "our_pocket.interfaces"),
     "services": ("our_pocket.interfaces",),
+    # The API reaches data through services only, as agent tools will (D-045).
+    "interfaces/api": ("our_pocket.etl", "our_pocket.db.schema"),
     "db": ("our_pocket.etl", "our_pocket.services", "our_pocket.interfaces"),
 }
 
