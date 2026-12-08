@@ -1,4 +1,4 @@
-"""Application services: the API that interfaces (CLI now, agent tools later) call.
+"""Application services: the API that interfaces (the CLI, the HTTP API, agent tools later) call.
 
 Services own a database connection and speak in domain terms (accounts, positions),
 so no interface ever builds SQL itself.

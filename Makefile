@@ -66,7 +66,7 @@ reset-db:  ## DELETE everything in the app database `pocket`, then migrate (re-i
 	uv run alembic upgrade head
 
 app: frontend/node_modules  ## the React app on http://localhost:5173, its API on :8000; Ctrl-C stops both
-	trap 'kill 0' INT TERM EXIT; \
+	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
 	uv run uvicorn our_pocket.interfaces.api.app:create_app --factory --port 8000 --reload & \
 	(cd frontend && npm run dev) & \
 	wait

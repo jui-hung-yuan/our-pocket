@@ -25,8 +25,15 @@ FORBIDDEN = {
     "etl": ("our_pocket.services", "our_pocket.interfaces"),
     "services": ("our_pocket.interfaces",),
     # The API reaches data through services only, as agent tools will (D-045).
-    "interfaces/api": ("our_pocket.etl", "our_pocket.db.schema"),
+    "interfaces/api": ("our_pocket.etl", "our_pocket.db.schema", "sqlalchemy"),
     "db": ("our_pocket.etl", "our_pocket.services", "our_pocket.interfaces"),
+}
+
+
+# file → what it may import although its package may not
+EXCEPTIONS = {
+    # Opens the connection that services are built on, so routes never hold one.
+    "interfaces/api/dependencies.py": ("sqlalchemy",),
 }
 
 
@@ -49,5 +56,6 @@ def test_layer_rules(package, forbidden):
         for path in (SRC / package).rglob("*.py")
         for name in _imports(path)
         if any(name == f or name.startswith(f + ".") for f in forbidden)
+        and name not in EXCEPTIONS.get(str(path.relative_to(SRC)), ())
     ]
     assert violations == []

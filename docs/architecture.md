@@ -63,7 +63,7 @@ Dependencies point **down only**. `tests/repo/test_architecture.py` enforces it:
 | Package | May import | Must not import |
 |---|---|---|
 | `interfaces/` | everything below | — |
-| `interfaces/api/` | `services`, `db` (the engine) | `etl`, `db.schema`: it reads data through services only ([D-045](decisions.md#d-045-a-thin-fastapi-over-services-for-the-react-app)) |
+| `interfaces/api/` | `services`, `db` (the engine) | `etl`, `db.schema`, and `sqlalchemy` outside `dependencies.py`: it reads data through services only ([D-045](decisions.md#d-045-a-thin-fastapi-over-services-for-the-react-app)) |
 | `services/` | `etl` (models, registry, load), `db` | `interfaces` |
 | `etl/` | `db` (only from `load/`) | `services`, `interfaces` |
 | `etl/extract/`, `etl/parse/` | `etl.models` | `db`, `sqlalchemy`, `services`, `interfaces` (they're **pure**) |
@@ -318,7 +318,7 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
 | `interfaces/cli.py` | `our-pocket` command line |
-| `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `database.py` one connection per request, `responses.py` what it sends, `routes/` one router per resource |
+| `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `dependencies.py` services on one connection per request (the only module importing SQLAlchemy), `responses.py` what it sends, `routes/` one router per resource |
 | `interfaces/web/` | Streamlit app (`make streamlit`): Balances and Review pages until they move to React (D-032) |
 | `frontend/` | React app (`make app`, D-042): one folder per screen in `src/pages/`, API types generated into `src/api/schema.ts` |
 | `synthetic/trade_republic.py` | Seeded generator for Trade Republic test exports |
