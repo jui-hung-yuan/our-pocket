@@ -1,0 +1,42 @@
+# Layer rules from docs/architecture.md, checked by `make boundaries` (D-046).
+# interfaces → services → etl → db; etl.extract and etl.parse are pure.
+
+[importlinter]
+root_package = our_pocket
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Layers point down only
+type = layers
+layers =
+    our_pocket.interfaces
+    our_pocket.services
+    our_pocket.etl
+    our_pocket.db
+
+[importlinter:contract:pure-extract-parse]
+name = etl.extract and etl.parse touch no database
+type = forbidden
+source_modules =
+    our_pocket.etl.extract
+    our_pocket.etl.parse
+forbidden_modules =
+    our_pocket.db
+    our_pocket.services
+    our_pocket.interfaces
+    sqlalchemy
+
+[importlinter:contract:api-through-services]
+name = The API reads data through services only (D-045)
+type = forbidden
+source_modules =
+    our_pocket.interfaces.api
+forbidden_modules =
+    our_pocket.etl
+    our_pocket.db.schema
+    sqlalchemy
+# Services use etl and sqlalchemy themselves; only the API's own imports count.
+allow_indirect_imports = True
+ignore_imports =
+    # Opens the connection that services are built on, so routes never hold one.
+    our_pocket.interfaces.api.dependencies -> sqlalchemy

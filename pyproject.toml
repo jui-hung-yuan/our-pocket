@@ -16,7 +16,13 @@ dependencies = [
 our-pocket = "our_pocket.interfaces.cli:main"
 
 [dependency-groups]
+api = [
+    "fastapi>=0.165.2",
+    "uvicorn[standard]>=0.54.0",
+]
 dev = [
+    "httpx2>=2.18.1",
+    "import-linter>=2.17",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=8.3",
@@ -27,8 +33,8 @@ ui = [
 ]
 
 [tool.uv]
-# `uv sync` installs both: the app (make app) and its type checks need streamlit.
-default-groups = ["dev", "ui"]
+# `uv sync` installs all three: the apps (make app, make streamlit) and their type checks need them.
+default-groups = ["api", "dev", "ui"]
 
 [build-system]
 requires = ["hatchling"]
@@ -52,7 +58,6 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "db: needs a running Postgres (DATABASE_URL); skipped when unreachable",
-    "boundaries: layer/import rules (make boundaries)",
 ]
 
 [tool.mypy]

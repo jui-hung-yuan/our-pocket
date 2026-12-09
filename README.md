@@ -41,7 +41,7 @@ Parsing is deterministic code, not an LLM ([D-003](docs/decisions.md#d-003-deter
 
 ## Run it
 
-Requires [uv](https://docs.astral.sh/uv/) and Docker.
+Requires [uv](https://docs.astral.sh/uv/), Node 22 and Docker.
 
 ```bash
 uv sync
@@ -52,7 +52,8 @@ make demo        # account "TR Demo" + synthetic Trade Republic import
 uv run our-pocket batch show 1
 uv run our-pocket batch commit 1 --accept-warnings
 uv run our-pocket ledger --account "TR Demo"
-make app        # http://localhost:8501: balances over time, review and commit staged batches
+make app         # http://localhost:5173: freshness per account and every batch (React + FastAPI)
+make streamlit   # http://localhost:8501: balances over time, review and commit staged batches
 ```
 
 Real exports go in git-ignored `data/raw/`:

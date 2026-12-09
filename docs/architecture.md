@@ -11,11 +11,13 @@ flowchart TB
     subgraph interfaces["interfaces/  (how people and agents get in)"]
         CLI["cli.py"]
         WEB["web/<br/>Streamlit app"]
+        API["api/<br/>FastAPI, for the React app"]
         TOOLS["agent tools / MCP server<br/><i>V3, not built yet</i>"]
     end
 
     subgraph services["services/  (the application API)"]
         ACC["AccountService"]
+        BAT["BatchService<br/>read-only, freshness and batch history"]
         LED["LedgerService<br/>read-only, history at cost"]
         REC["ReconciliationService<br/>ledger vs app snapshot"]
     end
@@ -44,21 +46,24 @@ flowchart TB
     WEB --> ACC
     WEB --> LED
     WEB --> LD
+    API --> BAT
     REC --> LED
     CLI --> PIPE
     CLI --> LD
     TOOLS -.-> LED
     ACC --> SCHEMA
+    BAT --> SCHEMA
     LED --> SCHEMA
     LD --> SCHEMA
     SCHEMA --- PG
 ```
 
-Dependencies point **down only**. `tests/repo/test_architecture.py` enforces it:
+Dependencies point **down only**. [`.importlinter`](../.importlinter) enforces it ([D-046](decisions.md#d-046-layer-rules-as-import-linter-contracts)):
 
 | Package | May import | Must not import |
 |---|---|---|
 | `interfaces/` | everything below | — |
+| `interfaces/api/` | `services`, `db` (the engine) | `etl`, `db.schema`, and `sqlalchemy` outside `dependencies.py`: it reads data through services only ([D-045](decisions.md#d-045-a-thin-fastapi-over-services-for-the-react-app)) |
 | `services/` | `etl` (models, registry, load), `db` | `interfaces` |
 | `etl/` | `db` (only from `load/`) | `services`, `interfaces` |
 | `etl/extract/`, `etl/parse/` | `etl.models` | `db`, `sqlalchemy`, `services`, `interfaces` (they're **pure**) |
@@ -308,10 +313,13 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `etl/load/batch_store.py` | `BatchStore`: stage / commit / reject / report |
 | `etl/pipeline.py` | `ImportPipeline`: extract → identify → parse → check the account → stage |
 | `services/accounts.py` | `AccountService`: create and look up accounts |
+| `services/batches.py` | `BatchService`: freshness per account and batch history, read-only |
 | `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` for the chart: cash and positions at cost per asset class |
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
 | `interfaces/cli.py` | `our-pocket` command line |
-| `interfaces/web/` | Streamlit app (`make app`): Balances and Review pages (D-032) |
+| `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `dependencies.py` services on one connection per request (the only module importing SQLAlchemy), `responses.py` what it sends, `routes/` one router per resource |
+| `interfaces/web/` | Streamlit app (`make streamlit`): Balances and Review pages until they move to React (D-032) |
+| `frontend/` | React app (`make app`, D-042): one folder per screen in `src/pages/`, API types generated into `src/api/schema.ts` |
 | `synthetic/trade_republic.py` | Seeded generator for Trade Republic test exports |
 | `synthetic/n26.py` | Seeded generator for N26 exports: three spaces, space transfers between them, and one-legged ones from another member's space |

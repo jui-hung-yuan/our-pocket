@@ -19,9 +19,10 @@ Fast checks come first, so failures show up quickly.
 | `lint` | `ruff check` + `ruff format --check` | Lint errors or unformatted code | no |
 | `typecheck` | `mypy` (strict, on `src/` and `migrations/`) | Any type error | no |
 | `guard` | `scripts/guard_real_data.py --all` | Any file git would commit looks like a real export (see below) | no |
-| `boundaries` | `pytest -m boundaries` (`tests/repo/test_architecture.py`) | A layer imports a layer above it, or `etl/extract` / `etl/parse` touch the database (rules in [architecture.md](architecture.md)) | no |
+| `boundaries` | `lint-imports` (contracts in [`.importlinter`](../.importlinter)) | A layer imports a layer above it, directly or through another module, or `etl/extract` / `etl/parse` touch the database (rules in [architecture.md](architecture.md)) | no |
+| `frontend` | `npm ci` when the lockfile changed, `tsc -b`, `oxlint`, `vitest run`, then `make api-types` and `git diff --exit-code` on `frontend/src/api/schema.ts` | A type, lint or test failure in `frontend/`, or the API's types changed without regenerating them ([D-045](decisions.md#d-045-a-thin-fastapi-over-services-for-the-react-app)) | no |
 | `migrations` | `alembic upgrade head` → `alembic check` → `downgrade base` → `upgrade head` | Migrations don't apply, `db/schema.py` changed without a new migration, or a downgrade is broken | yes |
-| `test` | `pytest -m "not boundaries"` | Any test fails | yes, for `db`-marked tests |
+| `test` | `pytest` | Any test fails | yes, for `db`-marked tests |
 
 **Databases:** `migrations` and the DB tests use `TEST_DATABASE_URL` (default: the `pocket_test`
 database from `make db`) and drop tables there. They never touch `DATABASE_URL`, which may hold
@@ -32,7 +33,7 @@ rest. CI sets `REQUIRE_DB=1`, which turns that skip into a failure, so CI can't 
 `migrations` always needs the database.
 
 Each step also runs on its own: `make lint`, `make typecheck`, `make guard`, `make boundaries`,
-`make migrations`, `make test`.
+`make frontend`, `make migrations`, `make test`.
 
 ## Real-data guard
 

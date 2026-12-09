@@ -1,4 +1,4 @@
-.PHONY: check lint typecheck guard boundaries migrations test fmt hooks db migrate reset-db synthetic demo app
+.PHONY: check lint typecheck guard boundaries migrations test frontend api-types fmt hooks db migrate reset-db synthetic demo app streamlit
 
 # Where `make migrations` and pytest run. Both drop and recreate tables here,
 # so this must never point at the database holding your real data.
@@ -6,7 +6,7 @@ TEST_DATABASE_URL ?= postgresql+psycopg://pocket:pocket@localhost:5432/pocket_te
 export TEST_DATABASE_URL
 
 ## --- the one command: everything CI runs on every push ------------------------------
-check: lint typecheck guard boundaries migrations test  ## run all checks
+check: lint typecheck guard boundaries frontend migrations test  ## run all checks
 	@echo "all checks passed"
 
 lint:  ## ruff lint + formatting
@@ -20,7 +20,7 @@ guard:  ## no real CSV/PDF exports among the files git would commit
 	uv run python scripts/guard_real_data.py --all
 
 boundaries:  ## layer rules: interfaces → services → etl → db; extract/parse pure
-	uv run pytest -q -m boundaries
+	uv run lint-imports
 
 migrations:  ## migrations apply, match db/schema.py, and downgrade cleanly
 	DATABASE_URL=$(TEST_DATABASE_URL) uv run alembic upgrade head
@@ -29,7 +29,21 @@ migrations:  ## migrations apply, match db/schema.py, and downgrade cleanly
 	DATABASE_URL=$(TEST_DATABASE_URL) uv run alembic upgrade head
 
 test:  ## pytest (DB tests skip if Postgres is down, unless REQUIRE_DB=1)
-	uv run pytest -q -m "not boundaries"
+	uv run pytest -q
+
+frontend: frontend/node_modules  ## React app: types, lint, tests, API types up to date
+	cd frontend && npx tsc -b && npx oxlint && npx vitest run
+	$(MAKE) api-types
+	git diff --exit-code frontend/src/api/schema.ts || \
+		(echo "frontend/src/api/schema.ts is out of date: commit the output of make api-types" && false)
+
+frontend/node_modules: frontend/package-lock.json
+	cd frontend && npm ci
+	@touch $@
+
+api-types:  ## regenerate the frontend's API types from FastAPI's OpenAPI schema (D-045)
+	uv run python scripts/dump_openapi.py > frontend/openapi.json
+	cd frontend && npx openapi-typescript openapi.json -o src/api/schema.ts
 
 ## --- development --------------------------------------------------------------------
 fmt:
@@ -51,7 +65,13 @@ reset-db:  ## DELETE everything in the app database `pocket`, then migrate (re-i
 		-c "DROP SCHEMA IF EXISTS raw, staging, core CASCADE" -c "DROP TABLE IF EXISTS alembic_version"
 	uv run alembic upgrade head
 
-app:  ## the browser app on http://localhost:8501: balances and the review of staged batches
+app: frontend/node_modules  ## the React app on http://localhost:5173, its API on :8000; Ctrl-C stops both
+	trap 'trap - INT TERM EXIT; kill 0' INT TERM EXIT; \
+	uv run uvicorn our_pocket.interfaces.api.app:create_app --factory --port 8000 --reload & \
+	(cd frontend && npm run dev) & \
+	wait
+
+streamlit:  ## the Streamlit app on http://localhost:8501: balances and review, until they move to React
 	uv run streamlit run src/our_pocket/interfaces/web/app.py
 
 synthetic:  ## regenerate every committed file under data/synthetic/

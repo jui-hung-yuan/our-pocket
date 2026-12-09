@@ -25,8 +25,15 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.import_linter_cache/
 .coverage
 htmlcov/
+
+# --- React app ----------------------------------------------------------------
+frontend/node_modules/
+frontend/dist/
+# The API's OpenAPI schema, input to make api-types; its output, src/api/schema.ts, is committed.
+frontend/openapi.json
 
 # --- Editors / OS -------------------------------------------------------------
 .DS_Store
