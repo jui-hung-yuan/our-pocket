@@ -90,14 +90,19 @@ def test_data_through_ignores_uncommitted_batches(conn, tr_account, synthetic):
 
 
 def test_stale_accounts_first(conn, synthetic):
+    # Names sort the opposite way, so only the freshness order can put them right.
     accounts = AccountService(conn)
-    recent = accounts.add("Recent", "trade_republic", owner="Alex")
-    old = accounts.add("Old", "trade_republic", owner="Alex")
-    accounts.add("Never", "trade_republic", owner="Alex")
+    recent = accounts.add("A recent", "trade_republic", owner="Alex")
+    old = accounts.add("B old", "trade_republic", owner="Alex")
+    accounts.add("C never", "trade_republic", owner="Alex")
     for account, day in ((recent, TODAY - timedelta(days=2)), (old, TODAY - timedelta(days=30))):
         _commit_on(conn, _import(conn, account, synthetic.to_csv_bytes()), day)
 
-    assert [f.account for f in BatchService(conn).freshness(TODAY)] == ["Never", "Old", "Recent"]
+    assert [f.account for f in BatchService(conn).freshness(TODAY)] == [
+        "C never",
+        "B old",
+        "A recent",
+    ]
 
 
 def test_no_accounts(conn):
@@ -118,14 +123,14 @@ def test_history_newest_first_and_filtered(conn, tr_account, synthetic):
 
 
 def test_history_counts_new_rows(conn, tr_account, synthetic):
-    _commit_on(conn, _import(conn, tr_account, synthetic.to_csv_bytes()), TODAY)
-    overlapping = _import(
-        conn, tr_account, replace(synthetic, rows=synthetic.rows[:-1]).to_csv_bytes()
-    )
+    older = replace(synthetic, rows=synthetic.rows[:-1])
+    _commit_on(conn, _import(conn, tr_account, older.to_csv_bytes(), "older.csv"), TODAY)
+    overlapping = _import(conn, tr_account, synthetic.to_csv_bytes())
 
     summary = next(b for b in BatchService(conn).history() if b.batch_id == overlapping)
-    assert summary.duplicate_count == summary.row_count == len(synthetic.rows) - 1
-    assert summary.new_count == 0
+    assert summary.row_count == len(synthetic.rows)
+    assert summary.duplicate_count == len(synthetic.rows) - 1
+    assert summary.new_count == 1
     assert summary.data_through == _last_booking_date(conn, overlapping)
     assert summary.account == "TR Depot"
 
