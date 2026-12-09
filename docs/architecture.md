@@ -58,7 +58,7 @@ flowchart TB
     SCHEMA --- PG
 ```
 
-Dependencies point **down only**. `tests/repo/test_architecture.py` enforces it:
+Dependencies point **down only**. [`.importlinter`](../.importlinter) enforces it ([D-046](decisions.md#d-046-layer-rules-as-import-linter-contracts)):
 
 | Package | May import | Must not import |
 |---|---|---|

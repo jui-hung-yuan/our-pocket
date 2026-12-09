@@ -142,7 +142,7 @@ extractor class per institution.
 stage makes the data flow visible and lets agent tools (V3) depend on `services/` only, never on the
 import machinery. Extractors are per format because Trade Republic and N26 are both CSV: what
 differs is the meaning of columns, which is transformation. The layer rules are enforced by
-`tests/repo/test_architecture.py`.
+`.importlinter` (D-046).
 
 *Names superseded by D-040: `Transformer` is `Parser`, `etl/transform/` is `etl/parse/`.*
 
@@ -556,3 +556,15 @@ are out of date.
 `BatchStore` directly.
 **Why:** the React app (D-042) can't read Postgres, so it is the second client D-032 waited for.
 Going through services keeps one rule per idea for the app and, later, the agent.
+
+### D-046: Layer rules as import-linter contracts
+*2026-12-09*
+
+**Chose:** the layer rules of [architecture.md](architecture.md) as contracts in `.importlinter`,
+checked by `lint-imports` in `make boundaries`.
+**Over:** a pytest that parsed each file's imports against a dict of forbidden packages
+(`tests/repo/test_architecture.py`); the same contracts inside `pyproject.toml`.
+**Why:** the rules become config instead of code, and import-linter follows imports through other
+modules, so a lower layer can't reach a higher one by a detour; a failure prints the import chain.
+The API rule stays direct-only, since the services it calls use `etl` and `sqlalchemy` themselves.
+A file of its own keeps `pyproject.toml` short.

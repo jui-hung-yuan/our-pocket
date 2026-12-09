@@ -22,6 +22,7 @@ api = [
 ]
 dev = [
     "httpx2>=2.18.1",
+    "import-linter>=2.17",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=8.3",
@@ -57,7 +58,6 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "db: needs a running Postgres (DATABASE_URL); skipped when unreachable",
-    "boundaries: layer/import rules (make boundaries)",
 ]
 
 [tool.mypy]

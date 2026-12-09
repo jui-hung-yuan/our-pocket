@@ -20,7 +20,7 @@ guard:  ## no real CSV/PDF exports among the files git would commit
 	uv run python scripts/guard_real_data.py --all
 
 boundaries:  ## layer rules: interfaces → services → etl → db; extract/parse pure
-	uv run pytest -q -m boundaries
+	uv run lint-imports
 
 migrations:  ## migrations apply, match db/schema.py, and downgrade cleanly
 	DATABASE_URL=$(TEST_DATABASE_URL) uv run alembic upgrade head
@@ -29,7 +29,7 @@ migrations:  ## migrations apply, match db/schema.py, and downgrade cleanly
 	DATABASE_URL=$(TEST_DATABASE_URL) uv run alembic upgrade head
 
 test:  ## pytest (DB tests skip if Postgres is down, unless REQUIRE_DB=1)
-	uv run pytest -q -m "not boundaries"
+	uv run pytest -q
 
 frontend: frontend/node_modules  ## React app: types, lint, tests, API types up to date
 	cd frontend && npx tsc -b && npx oxlint && npx vitest run
