@@ -49,6 +49,7 @@ source_modules =
     our_pocket.services.categorisation.entry_words
     our_pocket.services.categorisation.counterparty_memory
     our_pocket.services.categorisation.rule_proposals
+    our_pocket.services.categorisation.baseline
 forbidden_modules =
     our_pocket.db
     our_pocket.interfaces
