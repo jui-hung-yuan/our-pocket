@@ -10,10 +10,18 @@ from our_pocket.services.categorisation.categories import (
     CategoryService,
     SubcategoryNotFound,
 )
+from our_pocket.services.categorisation.confirmations import (
+    ConfirmationRefused,
+    ConfirmationRow,
+    ConfirmationService,
+)
 
 __all__ = [
     "STARTER_LIST",
     "CategoryNode",
     "CategoryService",
+    "ConfirmationRefused",
+    "ConfirmationRow",
+    "ConfirmationService",
     "SubcategoryNotFound",
 ]
