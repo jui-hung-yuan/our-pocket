@@ -10,7 +10,6 @@ The diagrams are Mermaid: GitHub renders them, and so does VS Code with the
 flowchart TB
     subgraph interfaces["interfaces/  (how people and agents get in)"]
         CLI["cli.py"]
-        WEB["web/<br/>Streamlit app"]
         API["api/<br/>FastAPI, for the React app"]
         TOOLS["agent tools / MCP server<br/><i>V3, not built yet</i>"]
     end
@@ -18,7 +17,7 @@ flowchart TB
     subgraph services["services/  (the application API)"]
         ACC["AccountService"]
         BAT["BatchService<br/>read-only, freshness and batch history"]
-        LED["LedgerService<br/>read-only, history at cost"]
+        LED["LedgerService<br/>read-only, month ends and positions at cost"]
         REC["ReconciliationService<br/>ledger vs app snapshot"]
     end
 
@@ -43,10 +42,9 @@ flowchart TB
     CLI --> ACC
     CLI --> LED
     CLI --> REC
-    WEB --> ACC
-    WEB --> LED
-    WEB --> LD
     API --> BAT
+    API --> LED
+    API --> ACC
     REC --> LED
     CLI --> PIPE
     CLI --> LD
@@ -314,12 +312,11 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `etl/pipeline.py` | `ImportPipeline`: extract → identify → parse → check the account → stage |
 | `services/accounts.py` | `AccountService`: create and look up accounts |
 | `services/batches.py` | `BatchService`: freshness per account and batch history, read-only |
-| `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` for the chart: cash and positions at cost per asset class |
+| `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` and `month_ends()` for the Net worth screen (cash and positions at cost per asset class), `positions_at_cost()`, `net_worth_by_account()` |
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
 | `interfaces/cli.py` | `our-pocket` command line |
 | `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `dependencies.py` services on one connection per request (the only module importing SQLAlchemy), `responses.py` what it sends, `routes/` one router per resource |
-| `interfaces/web/` | Streamlit app (`make streamlit`): Balances and Review pages until they move to React (D-032) |
 | `frontend/` | React app (`make app`, D-042): one folder per screen in `src/pages/`, API types generated into `src/api/schema.ts` |
 | `synthetic/trade_republic.py` | Seeded generator for Trade Republic test exports |
 | `synthetic/n26.py` | Seeded generator for N26 exports: three spaces, space transfers between them, and one-legged ones from another member's space |

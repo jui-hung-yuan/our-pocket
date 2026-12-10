@@ -16,7 +16,7 @@ function Line({ label, children, className = "" }: { label: string; children: Re
   );
 }
 
-/** One batch in full. Review is still the Streamlit app's, until it moves here. */
+/** One batch in full. A staged one is reviewed with the CLI until the Review screen (U11). */
 export function BatchSheet({ batch, onClose }: BatchSheetProps) {
   if (batch === null) return null;
   const status = BATCH_STATUS[batch.status];
@@ -28,7 +28,9 @@ export function BatchSheet({ batch, onClose }: BatchSheetProps) {
       onClose={onClose}
       footer={
         batch.status === "staged" && (
-          <p className="text-center text-[13px] text-muted-foreground">Review in Streamlit</p>
+          <p className="text-center text-[13px] text-muted-foreground">
+            Review with <code>our-pocket batch show {batch.batch_id}</code>
+          </p>
         )
       }
     >

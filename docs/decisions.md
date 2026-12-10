@@ -395,7 +395,8 @@ needing a frontend: it earns its place when another program reads the data, like
 a stored layer of daily balances (it would go stale after every import and repeat the logic).
 **Why:** one app covers V1 items 5 and 6. Computing history takes milliseconds at this size;
 revisit stored aggregates when it doesn't, or when a tool other than this code reads the database.
-*FastAPI brought forward by D-045: the React app is that second client.*
+*FastAPI brought forward by D-045: the React app is that second client. The Streamlit app is
+retired by D-048.*
 
 ### D-033: Conventional Commits and one pull request template
 *2026-11-26*
@@ -521,7 +522,7 @@ be React with shadcn/ui, Tailwind and Recharts; the mockups use the same token n
 **Over:** the Streamlit look (D-032), and a dark theme.
 **Why:** the first all-in-one mockup had too many words and buttons; screens built to a short
 rulebook, and checked against it, stayed lean. Supersedes the Streamlit app of D-032 once the
-React app replaces it.
+React app replaces it (done: D-048).
 
 ### D-043: The LLM rates each suggestion high, middle or low; spending counts suggestions
 *2026-12-08*
@@ -582,3 +583,12 @@ mockup); an at-market toggle before daily prices exist.
 **Why:** scrolling shows all history with no extra control, and on a wide screen most of it fits.
 Filtering keeps the asset split that stacking by account would lose. The screen says positions
 are at cost until prices arrive (U19).
+
+### D-048: Streamlit retired before Review moves to React; review with the CLI meanwhile
+*2026-12-10*
+
+**Chose:** delete the Streamlit app once Net worth is in React; staged batches are reviewed with
+`our-pocket batch show / commit / reject` until the React Review screen (U11).
+**Over:** porting the Streamlit Review page first, or keeping Streamlit for Review only.
+**Why:** the Streamlit page can't correct an entry, so a port would be replaced by U11; the CLI
+applies the same rules, since both call `BatchStore`. One app to run and keep in step.
