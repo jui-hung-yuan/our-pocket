@@ -77,12 +77,16 @@ def test_starter_list_is_seeded_in_order(conn, tr_account):
     assert [n.name for n in tree] == [name for name, _ in STARTER_LIST]
     assert tree[1].subcategories == ("Groceries", "Restaurants & cafés", "Delivery")
 
-def test_seeding_twice_adds_nothing(conn, tr_account): ...   # second call returns 0
+
+def test_seeding_twice_adds_nothing(conn, tr_account): ...  # second call returns 0
+
 
 def test_subcategory_names_are_unique_in_the_starter_list(): ...  # no db
 
+
 def test_unknown_subcategory_is_refused(conn, tr_account):
-    with pytest.raises(SubcategoryNotFound): CategoryService(conn).subcategory_id("Groceriez")
+    with pytest.raises(SubcategoryNotFound):
+        CategoryService(conn).subcategory_id("Groceriez")
 ```
 
 - [ ] **Step 2: Run** `uv run pytest tests/services/categorisation/test_categories.py -v`. Expected: FAIL (import error).
@@ -118,17 +122,32 @@ def test_unknown_subcategory_is_refused(conn, tr_account):
 
 ```python
 def test_words_drop_digits_short_words_and_case():
-    assert words("FRISCHMARKT Filiale 0815", "Ref 9A7 Kartenzahlung") == {"frischmarkt", "filiale", "ref", "9a7", "kartenzahlung"}
+    assert words("FRISCHMARKT Filiale 0815", "Ref 9A7 Kartenzahlung") == {
+        "frischmarkt",
+        "filiale",
+        "ref",
+        "9a7",
+        "kartenzahlung",
+    }
     # "9a7" contains a letter, so it stays; rare ids fail rule mining instead
 
-def test_two_consistent_confirmations_are_high(): ...      # 2 of 2 → high, "memory: 2 of 2"
+
+def test_two_consistent_confirmations_are_high(): ...  # 2 of 2 → high, "memory: 2 of 2"
 def test_one_confirmation_is_middle(): ...
 def test_mixed_counterparty_is_low_and_an_intermediary():
-    memory = CounterpartyMemory.learn([confirmed("PayPal Europe", "Groceries"), confirmed("PayPal Europe", "Internet & phone"), confirmed("PayPal Europe", "Groceries")])
+    memory = CounterpartyMemory.learn(
+        [
+            confirmed("PayPal Europe", "Groceries"),
+            confirmed("PayPal Europe", "Internet & phone"),
+            confirmed("PayPal Europe", "Groceries"),
+        ]
+    )
     assert memory.suggest("PayPal Europe").confidence == "low"
     assert memory.is_intermediary("PayPal Europe")
-def test_nine_of_ten_is_high_eight_of_ten_is_low(): ...    # the 90% edge
-def test_other_spelling_is_another_counterparty(): ...     # "Frischmarkt GmbH-Zw" learned; "Frischmarkt GmbH Filiale 12" → None
+
+
+def test_nine_of_ten_is_high_eight_of_ten_is_low(): ...  # the 90% edge
+def test_other_spelling_is_another_counterparty(): ...  # "Frischmarkt GmbH-Zw" learned; "Frischmarkt GmbH Filiale 12" → None
 def test_case_and_extra_spaces_are_the_same_counterparty(): ...  # learned "Stadtwerke Nord"; "STADTWERKE  NORD" → high
 def test_entry_without_counterparty_is_not_learned(): ...  # suggest(None) is None
 ```
@@ -192,14 +211,16 @@ def test_proposals_never_see_entries_booked_later():
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-def test_entry_type_wins_over_everything(): ...            # buy with a matching rule → source "type", "Buy", high
-def test_rule_wins_over_memory(): ...                      # rule says Groceries, memory says Delivery → rule
+def test_entry_type_wins_over_everything(): ...  # buy with a matching rule → source "type", "Buy", high
+def test_rule_wins_over_memory(): ...  # rule says Groceries, memory says Delivery → rule
 def test_disagreeing_rules_give_middle_with_better_backed_rule():
     rules = [Rule("frischmarkt", "Groceries", 30), Rule("lieferung", "Delivery", 6)]
     s = suggest(entry("Frischmarkt", "Lieferung 12"), rules, empty_memory)
     assert (s.subcategory, s.confidence) == ("Groceries", "middle")
-def test_rule_matches_payment_reference_without_counterparty(): ...   # counterparty None, description "Vodafone ..." → rule
-def test_low_memory_is_no_suggestion(): ...                # intermediary → None
+
+
+def test_rule_matches_payment_reference_without_counterparty(): ...  # counterparty None, description "Vodafone ..." → rule
+def test_low_memory_is_no_suggestion(): ...  # intermediary → None
 def test_nothing_known_is_no_suggestion(): ...
 ```
 
@@ -238,15 +259,26 @@ def test_confirming_again_replaces_and_updates_blind(conn, ledger):
     [c] = [c for c in service.confirmed() if c.entry_id == entry_id]
     assert (c.subcategory, c.blind) == ("Delivery", False)
 
+
 def test_one_bad_row_refuses_the_whole_file(conn, ledger):
     with pytest.raises(ConfirmationRefused) as refused:
-        service.confirm_many([ConfirmationRow(a, "Groceries"), ConfirmationRow(b, "Groceriez"), ConfirmationRow(999_999, "Groceries")], blind=True)
+        service.confirm_many(
+            [
+                ConfirmationRow(a, "Groceries"),
+                ConfirmationRow(b, "Groceriez"),
+                ConfirmationRow(999_999, "Groceries"),
+            ],
+            blind=True,
+        )
     assert len(refused.value.problems) == 2 and service.confirmed() == []
+
 
 def test_booked_before_uses_booking_date_not_confirmation_order(conn, ledger): ...
 def test_gold_set_is_blind_confirmations_only(conn, ledger): ...
 def test_unconfirmed_leaves_out_confirmed_and_space_transfers(conn, ledger): ...
-def test_fifth_confirmation_proposes_the_rule(conn, ledger): ...  # 5 entries of one synthetic shop → proposal on the fifth
+def test_fifth_confirmation_proposes_the_rule(
+    conn, ledger
+): ...  # 5 entries of one synthetic shop → proposal on the fifth
 ```
 
 - [ ] **Step 2: Run** `uv run pytest tests/services/categorisation/test_confirmations.py -v`. Expected: FAIL.

@@ -593,6 +593,48 @@ are at cost until prices arrive (U19).
 **Why:** the Streamlit page can't correct an entry, so a port would be replaced by U11; the CLI
 applies the same rules, since both call `BatchStore`. One app to run and keep in step.
 
+### D-049: The classical baseline learns from confirmed entries; no rule is written by hand
+*2026-12-10*
+
+**Chose:** a suggestion comes from the first that answers: the entry type (space transfers,
+buys, sells, dividends, interest), an accepted **rule** (a word in the counterparty name or
+payment reference → a subcategory, proposed by the app from confirmed entries: in 5+ of them,
+90%+ in one subcategory), or **counterparty memory** (the subcategory most often confirmed for
+the same name, case ignored). Code in `services/categorisation/`.
+**Over:** hand-written rules; memory alone; cleaning names (GmbH, branch suffixes) before memory.
+**Why:** the benchmark's curve counts what a method has learned from; a rule written from what a
+member knows isn't counted, so the classical line would start above zero. Memory alone misses
+every new branch name and every intermediary; a mined word (`frischmarkt`, or `vodafone` in a
+PayPal reference) covers both without a list of patterns to maintain. Dividends and interest go
+beyond D-041's Transfers and Investments because their type already says what they are.
+
+### D-050: One evaluation: a learning curve over a time split, scored on blind confirmations
+*2026-12-10*
+
+**Chose:** for each month M, a method learns only from entries *booked* before M and is scored
+on the gold set booked in M: entries confirmed **blind**, with no suggestion on screen. x: entries
+learned from; y: accuracy; one line per method. Intermediaries (memory low) are their own slice;
+entries with a type suggestion are left out. The history is confirmed by a CSV round trip,
+blind when exported without suggestions; Review will show about one entry in ten blind.
+**Over:** a random train/test split; scoring against every confirmation; confirming in an
+interactive CLI.
+**Why:** a random split lets a method learn from the future; confirmations made while looking at
+a suggestion lean toward it. Booking date, not confirmation date, decides the split, because years
+of history are confirmed in a few sittings.
+
+### D-051: Every source rates its suggestion; suggestions are computed, never stored or confirmed
+*2026-12-10*
+
+**Chose:** type suggestions and rules are high; memory is high at 2+ confirmations with 90%+ in
+one subcategory, middle at exactly one, low otherwise; disagreeing rules give middle. Low counts
+as no suggestion (D-043). Suggestions are computed on read and never overwrite a confirmation;
+entries a rule turns green stay unconfirmed.
+**Over:** storing suggestions; counting rule results as confirmations.
+**Why:** one scale for every source keeps Review's colours and the benchmark's levels the same.
+Computing on read lets an accepted rule turn entries green at once. If rule results became
+confirmations, rules would learn from their own output and the benchmark would score it as
+accuracy.
+
 ### D-052: Accounts are keyed by id below the edges; institutions are an enum
 *2026-12-14*
 

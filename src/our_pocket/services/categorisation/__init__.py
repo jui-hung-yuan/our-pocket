@@ -1,0 +1,19 @@
+"""Categorisation: categories, confirmations, rules and suggestions (D-041, D-049).
+
+Pure modules (no database, held to that by `.importlinter`) learn from confirmed entries;
+the services over the database load those entries and store what members decide.
+"""
+
+from our_pocket.services.categorisation.categories import (
+    STARTER_LIST,
+    CategoryNode,
+    CategoryService,
+    SubcategoryNotFound,
+)
+
+__all__ = [
+    "STARTER_LIST",
+    "CategoryNode",
+    "CategoryService",
+    "SubcategoryNotFound",
+]

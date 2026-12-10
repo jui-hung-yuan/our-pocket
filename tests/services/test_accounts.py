@@ -103,4 +103,5 @@ def test_check_constraints_have_the_names_schema_py_gives_them(conn):
         "ck_ledger_entry_entry_type",
         "ck_import_batch_status",
         "ck_import_flag_severity",
+        "ck_category_rule_status",
     }

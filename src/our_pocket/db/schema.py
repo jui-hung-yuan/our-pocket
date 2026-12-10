@@ -281,3 +281,70 @@ ledger_entry = Table(
     CheckConstraint(_in("entry_type", ENTRY_TYPES), name="entry_type"),
     schema=CORE,
 )
+
+# --- Categories (D-041, D-049) -------------------------------------------------------
+# An entry is confirmed to a subcategory; its category follows. Suggestions are never
+# stored: they're worked out on read from confirmations and accepted rules (D-051).
+
+RULE_STATUSES = ("accepted", "rejected")
+
+category = Table(
+    "category",
+    metadata,
+    _id(),
+    Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
+    Column("name", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    _created_at(),
+    UniqueConstraint("household_id", "name"),
+    schema=CORE,
+)
+
+subcategory = Table(
+    "subcategory",
+    metadata,
+    _id(),
+    # Repeated from the category so names can be unique per household: a subcategory is
+    # found by its name alone.
+    Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
+    Column("category_id", BigInteger, ForeignKey("core.category.id"), nullable=False),
+    Column("name", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    _created_at(),
+    UniqueConstraint("household_id", "name"),
+    schema=CORE,
+)
+
+confirmation = Table(
+    "confirmation",
+    metadata,
+    _id(),
+    Column(
+        "ledger_entry_id",
+        BigInteger,
+        ForeignKey("core.ledger_entry.id"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("subcategory_id", BigInteger, ForeignKey("core.subcategory.id"), nullable=False),
+    # Confirmed with no suggestion on screen: the gold set the benchmark trusts (D-050).
+    Column("blind", Boolean, nullable=False),
+    Column("confirmed_by", BigInteger, ForeignKey("core.person.id")),
+    Column("confirmed_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    schema=CORE,
+)
+
+category_rule = Table(
+    "category_rule",
+    metadata,
+    _id(),
+    Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
+    Column("word", Text, nullable=False),
+    # NULL when rejected: the row only keeps the word from being proposed again.
+    Column("subcategory_id", BigInteger, ForeignKey("core.subcategory.id")),
+    Column("status", Text, nullable=False),
+    Column("decided_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("household_id", "word"),
+    CheckConstraint(_in("status", RULE_STATUSES), name="status"),
+    schema=CORE,
+)
