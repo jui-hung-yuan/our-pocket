@@ -52,7 +52,7 @@ class CategoryService:
     def add_starter_list(self, household_name: str = DEFAULT_HOUSEHOLD) -> int:
         """Add the starter list's categories and subcategories that don't exist yet; returns
         how many rows were added. The household is created if it doesn't exist."""
-        household_id = self._household_id(household_name, create=True)
+        household_id = self.household_id(household_name, create=True)
         existing = set(
             self.conn.execute(
                 select(subcategory.c.name).where(subcategory.c.household_id == household_id)
@@ -92,7 +92,7 @@ class CategoryService:
 
     def tree(self, household_name: str = DEFAULT_HOUSEHOLD) -> list[CategoryNode]:
         """Every category with its subcategories, in display order."""
-        household_id = self._household_id(household_name)
+        household_id = self.household_id(household_name)
         rows = self.conn.execute(
             select(category.c.id, category.c.name, subcategory.c.name)
             .select_from(
@@ -113,7 +113,7 @@ class CategoryService:
     def subcategory_id(self, name: str, household_name: str = DEFAULT_HOUSEHOLD) -> int:
         found: int | None = self.conn.execute(
             select(subcategory.c.id).where(
-                subcategory.c.household_id == self._household_id(household_name),
+                subcategory.c.household_id == self.household_id(household_name),
                 subcategory.c.name == name,
             )
         ).scalar_one_or_none()
@@ -121,7 +121,7 @@ class CategoryService:
             raise SubcategoryNotFound(f"no subcategory named {name!r}")
         return found
 
-    def _household_id(self, name: str, *, create: bool = False) -> int:
+    def household_id(self, name: str, *, create: bool = False) -> int:
         found: int | None = self.conn.execute(
             select(household.c.id).where(household.c.name == name)
         ).scalar_one_or_none()

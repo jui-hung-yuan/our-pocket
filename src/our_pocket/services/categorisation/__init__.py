@@ -15,6 +15,8 @@ from our_pocket.services.categorisation.confirmations import (
     ConfirmationRow,
     ConfirmationService,
 )
+from our_pocket.services.categorisation.rules import RuleService
+from our_pocket.services.categorisation.suggestions import SuggestionService
 
 __all__ = [
     "STARTER_LIST",
@@ -23,5 +25,7 @@ __all__ = [
     "ConfirmationRefused",
     "ConfirmationRow",
     "ConfirmationService",
+    "RuleService",
     "SubcategoryNotFound",
+    "SuggestionService",
 ]
