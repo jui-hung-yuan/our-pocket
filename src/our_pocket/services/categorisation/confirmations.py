@@ -4,11 +4,12 @@ Blind confirmations are the gold set the benchmark scores against (D-050)."""
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from sqlalchemy import ColumnElement, Connection, func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from our_pocket.db.schema import category_rule, confirmation, ledger_entry, subcategory
+from our_pocket.db.schema import account, category_rule, confirmation, ledger_entry, subcategory
 from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
 from our_pocket.services.categorisation.categories import CategoryService, SubcategoryNotFound
 from our_pocket.services.categorisation.entry_words import words
@@ -23,6 +24,14 @@ _ENTRY_COLUMNS = (
     ledger_entry.c.description,
 )
 _OLDEST_FIRST = (ledger_entry.c.booking_date, ledger_entry.c.id)
+
+
+@dataclass(frozen=True)
+class UnconfirmedEntry(Entry):
+    """An entry waiting to be confirmed, with what a member needs to see to confirm it."""
+
+    account: str
+    amount: Decimal
 
 
 @dataclass(frozen=True)
@@ -119,7 +128,7 @@ class ConfirmationService:
 
     def unconfirmed(
         self, *, booked_from: date | None = None, booked_to: date | None = None
-    ) -> list[Entry]:
+    ) -> list[UnconfirmedEntry]:
         """Entries no member has confirmed and whose type doesn't settle them, oldest first."""
         conditions: list[ColumnElement[bool]] = [
             confirmation.c.id.is_(None),
@@ -130,15 +139,15 @@ class ConfirmationService:
         if booked_to is not None:
             conditions.append(ledger_entry.c.booking_date <= booked_to)
         stmt = (
-            select(*_ENTRY_COLUMNS)
+            select(*_ENTRY_COLUMNS, account.c.name, ledger_entry.c.amount)
             .select_from(
-                ledger_entry.outerjoin(
+                ledger_entry.join(account, account.c.id == ledger_entry.c.account_id).outerjoin(
                     confirmation, confirmation.c.ledger_entry_id == ledger_entry.c.id
                 )
             )
             .where(*conditions)
         )
-        return [Entry(*row) for row in self.conn.execute(stmt.order_by(*_OLDEST_FIRST))]
+        return [UnconfirmedEntry(*row) for row in self.conn.execute(stmt.order_by(*_OLDEST_FIRST))]
 
     def proposals(self) -> list[RuleProposal]:
         """Rule proposals from every confirmed entry, leaving out words already accepted or

@@ -4,6 +4,7 @@ Exit codes: 2 for arguments argparse refuses, 1 for an error (an `error: ...` me
 stderr, no traceback) and for a reconciliation that differs, 0 otherwise.
 """
 
+import csv
 import json
 import re
 from decimal import Decimal
@@ -14,6 +15,7 @@ from sqlalchemy import select
 
 from our_pocket.db.schema import account, person
 from our_pocket.interfaces import cli
+from our_pocket.services.categorisation import ConfirmationService
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr
 
@@ -224,3 +226,139 @@ def test_errors_exit_1_with_a_message(capsys, database, tmp_path, argv, message)
     assert code == 1
     assert err.startswith("error: "), err
     assert message in err
+
+
+# --- categories, confirmations and rules (D-049, D-050) -------------------------------
+
+
+@pytest.fixture
+def categorised(capsys, database, tmp_path):
+    """The synthetic N26 main space committed, and the starter list seeded."""
+    run(
+        capsys,
+        "account",
+        "add",
+        "N26 Main",
+        "--institution",
+        "n26",
+        "--owner",
+        "Alex",
+        "--export-name",
+        synth_n26.MAIN,
+    )
+    _, out, _ = run(capsys, "import", str(N26_FIXTURE), "--account", "N26 Main")
+    assert run(capsys, "batch", "commit", _batch_id(out), "--accept-warnings")[0] == 0
+    assert run(capsys, "categories", "seed")[0] == 0
+    return database
+
+
+def _fill(path: Path, subcategories: dict[str, str]) -> list[str]:
+    """Fills the subcategory of the first row of each counterparty named; returns their ids."""
+    with path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        header = list(reader.fieldnames or [])
+        rows = list(reader)
+    filled = []
+    for name, subcategory in subcategories.items():
+        row = next(r for r in rows if r["counterparty_name"] == name)
+        row["subcategory"] = subcategory
+        filled.append(row["entry_id"])
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, header)
+        writer.writeheader()
+        writer.writerows(rows)
+    return filled
+
+
+def _confirmations(conn) -> dict[str, tuple[str, bool]]:
+    return {
+        str(c.entry_id): (c.subcategory, c.blind) for c in ConfirmationService(conn).confirmed()
+    }
+
+
+def test_categories_show_lists_the_starter_list(capsys, categorised):
+    code, out, _ = run(capsys, "categories", "show")
+    assert code == 0
+    assert "Food" in out and "Groceries" in out
+
+
+def test_export_has_the_columns_in_order_and_no_suggestion(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    assert (
+        run(capsys, "confirm", "export", str(path), "--from", "2025-02", "--to", "2025-03")[0] == 0
+    )
+    with path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        rows = list(reader)
+    assert reader.fieldnames == [
+        "entry_id",
+        "booking_date",
+        "account",
+        "amount",
+        "counterparty_name",
+        "payment_reference",
+        "subcategory",
+    ]
+    assert rows and all("2025-02-01" <= r["booking_date"] <= "2025-03-31" for r in rows)
+    assert all(r["subcategory"] == "" for r in rows)
+
+
+def test_round_trip_without_suggestions_is_blind(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    run(capsys, "confirm", "export", str(path))
+    filled = _fill(path, {"Example Bakery": "Groceries", "Example Cafe": "Restaurants & cafés"})
+    code, out, _ = run(capsys, "confirm", "import", str(path))
+    assert code == 0
+    assert "2 entries confirmed, blind" in out
+    assert _confirmations(categorised) == {
+        filled[0]: ("Groceries", True),
+        filled[1]: ("Restaurants & cafés", True),
+    }
+
+
+def test_round_trip_with_suggestions_is_not_blind(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    run(capsys, "confirm", "export", str(path), "--with-suggestions")
+    with path.open(newline="", encoding="utf-8") as file:
+        assert next(csv.reader(file))[-1] == "suggestion"
+    [filled] = _fill(path, {"Example Bakery": "Groceries"})
+    assert run(capsys, "confirm", "import", str(path))[0] == 0
+    assert _confirmations(categorised) == {filled: ("Groceries", False)}
+
+
+def test_import_with_a_bad_subcategory_confirms_nothing_and_names_the_row(
+    capsys, categorised, tmp_path
+):
+    path = tmp_path / "confirm.csv"
+    run(capsys, "confirm", "export", str(path))
+    _, bad = _fill(path, {"Example Bakery": "Groceries", "Example Cafe": "Cafes"})
+    code, _, err = run(capsys, "confirm", "import", str(path))
+    assert code == 1
+    assert f"entry {bad}: no subcategory 'Cafes'" in err
+    assert _confirmations(categorised) == {}
+
+
+def test_rules_accept_prints_how_many_entries_turn_green(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    run(capsys, "confirm", "export", str(path))
+    with path.open(newline="", encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    markets = [r for r in rows if r["counterparty_name"] == "Example Bakery"]
+    for row in rows:
+        row["subcategory"] = "Groceries" if row in markets[:5] else ""
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    _, out, _ = run(capsys, "confirm", "import", str(path))
+    assert "bakery → Groceries" in out
+    code, out, _ = run(capsys, "rules", "accept", "bakery", "Groceries")
+    assert code == 0
+    assert f"{len(markets) - 5} unconfirmed entries now suggested as Groceries" in out
+    assert "bakery → Groceries" in run(capsys, "rules", "list")[1]
+
+
+def test_rules_accept_with_an_unknown_subcategory_exits_1(capsys, categorised):
+    code, _, err = run(capsys, "rules", "accept", "bakery", "Groceriez")
+    assert code == 1
+    assert "no subcategory named 'Groceriez'" in err
