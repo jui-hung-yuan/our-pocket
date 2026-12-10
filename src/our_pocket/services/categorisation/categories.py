@@ -45,6 +45,10 @@ class SubcategoryNotFound(LookupError):
     pass
 
 
+class HouseholdNotFound(LookupError):
+    pass
+
+
 class CategoryService:
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
@@ -128,7 +132,7 @@ class CategoryService:
         if found is not None:
             return found
         if not create:
-            raise LookupError(f"no household named {name!r}")
+            raise HouseholdNotFound(f"no household named {name!r}")
         created: int = self.conn.execute(
             insert(household).values(name=name).returning(household.c.id)
         ).scalar_one()

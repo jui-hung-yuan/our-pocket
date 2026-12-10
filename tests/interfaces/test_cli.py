@@ -362,3 +362,43 @@ def test_rules_accept_with_an_unknown_subcategory_exits_1(capsys, categorised):
     code, _, err = run(capsys, "rules", "accept", "bakery", "Groceriez")
     assert code == 1
     assert "no subcategory named 'Groceriez'" in err
+
+
+def test_rules_accept_of_a_word_not_proposed_exits_1(capsys, categorised):
+    code, _, err = run(capsys, "rules", "accept", "frischmarkt", "Groceries")
+    assert code == 1
+    assert "'frischmarkt' is not a rule proposal" in err
+
+
+def test_categories_show_before_seeding_says_so(capsys, database):
+    code, _, err = run(capsys, "categories", "show")
+    assert code == 1
+    assert "error: no household named 'household'" in err
+
+
+def test_export_refuses_to_overwrite_a_file(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    path.write_text("half filled", encoding="utf-8")
+    code, _, err = run(capsys, "confirm", "export", str(path))
+    assert code == 1
+    assert "already exists" in err
+    assert path.read_text(encoding="utf-8") == "half filled"
+    assert run(capsys, "confirm", "export", str(path), "--force")[0] == 0
+
+
+def test_import_without_the_needed_columns_names_them(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    path.write_text("entry_id;subcategory\n1;Groceries\n", encoding="utf-8")
+    code, _, err = run(capsys, "confirm", "import", str(path))
+    assert code == 1
+    assert "needs the columns entry_id, subcategory" in err
+
+
+def test_import_names_each_row_with_a_bad_entry_id(capsys, categorised, tmp_path):
+    path = tmp_path / "confirm.csv"
+    path.write_text("entry_id,subcategory\n1.234,Groceries\n,Groceries\n", encoding="utf-8")
+    code, _, err = run(capsys, "confirm", "import", str(path))
+    assert code == 1
+    assert "line 2: entry_id '1.234' is not a number" in err
+    assert "line 3: entry_id '' is not a number" in err
+    assert _confirmations(categorised) == {}

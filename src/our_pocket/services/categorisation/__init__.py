@@ -8,6 +8,7 @@ from our_pocket.services.categorisation.categories import (
     STARTER_LIST,
     CategoryNode,
     CategoryService,
+    HouseholdNotFound,
     SubcategoryNotFound,
 )
 from our_pocket.services.categorisation.confirmations import (
@@ -16,7 +17,7 @@ from our_pocket.services.categorisation.confirmations import (
     ConfirmationService,
     UnconfirmedEntry,
 )
-from our_pocket.services.categorisation.rules import RuleService
+from our_pocket.services.categorisation.rules import RuleNotProposed, RuleService
 from our_pocket.services.categorisation.suggestions import SuggestionService
 
 __all__ = [
@@ -26,6 +27,8 @@ __all__ = [
     "ConfirmationRefused",
     "ConfirmationRow",
     "ConfirmationService",
+    "HouseholdNotFound",
+    "RuleNotProposed",
     "RuleService",
     "SubcategoryNotFound",
     "SuggestionService",

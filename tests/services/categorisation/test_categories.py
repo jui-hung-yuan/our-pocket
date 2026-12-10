@@ -5,6 +5,7 @@ import pytest
 from our_pocket.services.categorisation import (
     STARTER_LIST,
     CategoryService,
+    HouseholdNotFound,
     SubcategoryNotFound,
 )
 
@@ -45,3 +46,9 @@ def test_unknown_subcategory_is_refused(conn, tr_account):
     categories.add_starter_list()
     with pytest.raises(SubcategoryNotFound):
         categories.subcategory_id("Groceriez")
+
+
+@pytest.mark.db
+def test_unknown_household_is_named(conn):
+    with pytest.raises(HouseholdNotFound, match="no household named 'nobody'"):
+        CategoryService(conn).tree("nobody")

@@ -45,6 +45,7 @@ from our_pocket.services.categorisation import (
     ConfirmationRefused,
     ConfirmationRow,
     ConfirmationService,
+    HouseholdNotFound,
     RuleService,
     SubcategoryNotFound,
     SuggestionService,
@@ -266,6 +267,9 @@ def cmd_confirm_export(args: argparse.Namespace) -> None:
             else {}
         )
     header = [*EXPORT_COLUMNS, "suggestion"] if args.with_suggestions else list(EXPORT_COLUMNS)
+    # A half-filled file is a member's work; don't lose it to a second export.
+    if Path(args.file).exists() and not args.force:
+        raise FileExistsError(f"{args.file} already exists; use --force to overwrite it")
     with Path(args.file).open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(header)
@@ -294,13 +298,27 @@ def cmd_confirm_export(args: argparse.Namespace) -> None:
 def cmd_confirm_import(args: argparse.Namespace) -> None:
     with Path(args.file).open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
-        blind = "suggestion" not in (reader.fieldnames or [])
-        rows = [
-            ConfirmationRow(int(row["entry_id"]), row["subcategory"].strip())
-            for row in reader
-            if (row.get("subcategory") or "").strip()
-        ]
+        columns = reader.fieldnames or []
+        if not {"entry_id", "subcategory"} <= set(columns):
+            raise ValueError(
+                f"{args.file} needs the columns entry_id, subcategory (comma-separated, "
+                "as `confirm export` writes them)"
+            )
+        blind = "suggestion" not in columns
+        rows = []
+        problems = []
+        for row in reader:
+            subcategory_name = (row["subcategory"] or "").strip()
+            if not subcategory_name:
+                continue
+            entry_id = (row["entry_id"] or "").strip()
+            if not entry_id.isdigit():
+                problems.append(f"line {reader.line_num}: entry_id {entry_id!r} is not a number")
+                continue
+            rows.append(ConfirmationRow(int(entry_id), subcategory_name))
     try:
+        if problems:
+            raise ConfirmationRefused(problems)
         with get_engine().begin() as conn:
             confirmed = ConfirmationService(conn).confirm_many(rows, blind=blind)
     except ConfirmationRefused as refused:
@@ -426,6 +444,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="add a suggestion column; confirmations from the file are then not blind",
     )
+    export.add_argument("--force", action="store_true", help="overwrite an existing file")
     export.set_defaults(func=cmd_confirm_export)
     load = confirm.add_parser("import", help="confirm every row with a subcategory filled in")
     load.add_argument("file")
@@ -471,6 +490,7 @@ def main(argv: list[str] | None = None) -> None:
     except (
         BatchError,
         AccountNotFound,
+        HouseholdNotFound,
         SubcategoryNotFound,
         ExtractionError,
         ValueError,

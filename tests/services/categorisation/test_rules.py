@@ -5,6 +5,7 @@ import pytest
 
 from our_pocket.services.categorisation import (
     ConfirmationService,
+    RuleNotProposed,
     RuleService,
     SubcategoryNotFound,
     SuggestionService,
@@ -33,7 +34,10 @@ def test_accepting_a_rule_suggests_for_matching_unconfirmed_entries(ledger, entr
 
 
 def test_accepting_a_rule_never_changes_a_confirmed_entry(ledger, entry_ids):
-    delivery = entry_ids(GROCER)[-1]
+    *groceries, delivery = entry_ids(GROCER)
+    assert len(groceries) >= 9  # 9 of 10 still proposes the rule
+    for entry_id in groceries:
+        ConfirmationService(ledger).confirm(entry_id, "Groceries", blind=True)
     ConfirmationService(ledger).confirm(delivery, "Delivery", blind=False)
     RuleService(ledger).accept("market", "Groceries")
     [kept] = [c for c in ConfirmationService(ledger).confirmed() if c.entry_id == delivery]
@@ -81,7 +85,8 @@ def test_accepted_rules_count_their_supporting_entries(ledger, entry_ids):
     assert (rule.word, rule.subcategory, rule.supporting) == ("market", "Groceries", 5)
 
 
-def test_accepting_with_an_unknown_subcategory_is_refused(ledger):
+def test_accepting_with_an_unknown_subcategory_is_refused(ledger, entry_ids):
+    _confirm_five_groceries(ledger, entry_ids)
     with pytest.raises(SubcategoryNotFound):
         RuleService(ledger).accept("market", "Groceriez")
 
@@ -95,3 +100,17 @@ def test_memory_suggests_once_a_counterparty_is_confirmed(ledger, entry_ids):
         "memory",
         "middle",
     )
+
+
+def test_accepting_a_word_that_is_not_proposed_is_refused(ledger, entry_ids):
+    """No rule is written by hand (D-049): only a current proposal can be accepted."""
+    _confirm_five_groceries(ledger, entry_ids)
+    with pytest.raises(RuleNotProposed):
+        RuleService(ledger).accept("frisch markt", "Groceries")
+    assert RuleService(ledger).accepted() == []
+
+
+def test_accepting_a_proposal_for_another_subcategory_is_refused(ledger, entry_ids):
+    _confirm_five_groceries(ledger, entry_ids)
+    with pytest.raises(RuleNotProposed):
+        RuleService(ledger).accept("market", "Delivery")

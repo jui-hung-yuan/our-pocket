@@ -12,6 +12,10 @@ from our_pocket.services.categorisation.rule_proposals import RuleProposal
 from our_pocket.services.categorisation.suggestions import SuggestionService, accepted_rules
 
 
+class RuleNotProposed(ValueError):
+    """Only a current proposal can be accepted: no rule is written by hand (D-049)."""
+
+
 class RuleService:
     def __init__(self, conn: Connection, household_name: str = DEFAULT_HOUSEHOLD) -> None:
         self.conn = conn
@@ -25,7 +29,15 @@ class RuleService:
         """Accept word → subcategory; returns how many unconfirmed entries it now suggests
         that subcategory for."""
         word = word.lower()
-        self._decide(word, self.categories.subcategory_id(subcategory_name, self.household_name))
+        subcategory_id = self.categories.subcategory_id(subcategory_name, self.household_name)
+        if not any(
+            proposal.word == word and proposal.subcategory == subcategory_name
+            for proposal in self.proposals()
+        ):
+            raise RuleNotProposed(
+                f"{word!r} is not a rule proposal for {subcategory_name}; see `rules proposals`"
+            )
+        self._decide(word, subcategory_id)
         unconfirmed = ConfirmationService(self.conn).unconfirmed()
         suggestions = SuggestionService(self.conn).suggestions([e.entry_id for e in unconfirmed])
         return sum(
