@@ -40,3 +40,15 @@ allow_indirect_imports = True
 ignore_imports =
     # Opens the connection that services are built on, so routes never hold one.
     our_pocket.interfaces.api.dependencies -> sqlalchemy
+
+[importlinter:contract:pure-categorisation]
+name = Categorisation's suggesters touch no database (D-049)
+type = forbidden
+source_modules =
+    our_pocket.services.categorisation.models
+    our_pocket.services.categorisation.entry_words
+    our_pocket.services.categorisation.counterparty_memory
+forbidden_modules =
+    our_pocket.db
+    our_pocket.interfaces
+    sqlalchemy
