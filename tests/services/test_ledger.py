@@ -1,5 +1,6 @@
 """LedgerService.history: cash and positions at cost at the end of each day."""
 
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -145,3 +146,131 @@ def test_a_sale_under_another_asset_class_is_refused(conn, tr_account, synthetic
     _commit(conn, tr_account, SyntheticExport(rows=rows, positions={}).to_csv_bytes())
     with pytest.raises(MissingBuys):
         LedgerService(conn).history()
+
+
+# --- month ends, positions at cost, net worth per account -------------------------------
+
+
+def _row(synthetic, entry_type: str, day: str, **changes: str) -> dict[str, str]:
+    """A synthetic row of `entry_type` moved to `day`, with its own transaction id."""
+    template = next(r for r in synthetic.rows if r["type"] == entry_type)
+    return template | {
+        "date": day,
+        "datetime": f"{day}T10:00:00.000Z",
+        "transaction_id": str(uuid.uuid4()),
+        **changes,
+    }
+
+
+def _commit_rows(conn, account, rows) -> None:
+    _commit(conn, account, SyntheticExport(rows=rows, positions={}).to_csv_bytes(), "rows.csv")
+
+
+def _buy(synthetic, day: str, shares: str, amount: str, fee: str = "") -> dict[str, str]:
+    price = str(abs(Decimal(amount)) / Decimal(shares))
+    return _row(synthetic, "BUY", day, shares=shares, price=price, amount=amount, fee=fee)
+
+
+def test_month_ends_one_per_month_through_today(conn, tr_account, synthetic):
+    deposit = _row(synthetic, "CUSTOMER_INBOUND", "2025-01-15", amount="1000")
+    buy = _buy(synthetic, "2025-03-02", shares="2", amount="-150.00")
+    _commit_rows(conn, tr_account, [deposit, buy])
+
+    month_ends = LedgerService(conn).month_ends(through=date(2025, 5, 10))
+
+    fund = buy["asset_class"]
+    assert [(p.day, p.cash, dict(p.positions_by_asset_class)) for p in month_ends] == [
+        (date(2025, 1, 31), Decimal(1000), {}),
+        (date(2025, 2, 28), Decimal(1000), {}),  # no entries: January's end again
+        (date(2025, 3, 31), Decimal(850), {fund: Decimal(150)}),
+        (date(2025, 4, 30), Decimal(850), {fund: Decimal(150)}),
+        (date(2025, 5, 10), Decimal(850), {fund: Decimal(150)}),  # today, not May 31
+    ]
+
+
+def test_month_ends_keep_negative_cash(conn, tr_account, synthetic):
+    _commit_rows(conn, tr_account, [_buy(synthetic, "2025-03-02", "2", "-150.00")])
+    [march] = LedgerService(conn).month_ends(through=date(2025, 3, 20))
+    assert march.cash == Decimal(-150)
+    assert march.total == 0
+
+
+def test_month_ends_for_one_account(conn, tr_account, synthetic):
+    other = AccountService(conn).add("TR Other", "trade_republic", owner="Alex")
+    _commit_rows(conn, tr_account, [_row(synthetic, "CUSTOMER_INBOUND", "2025-01-15", amount="10")])
+    _commit_rows(conn, other, [_row(synthetic, "CUSTOMER_INBOUND", "2025-02-15", amount="99")])
+    month_ends = LedgerService(conn).month_ends("TR Depot", through=date(2025, 2, 20))
+    assert [(p.day, p.total) for p in month_ends] == [
+        (date(2025, 1, 31), Decimal(10)),
+        (date(2025, 2, 20), Decimal(10)),
+    ]
+
+
+def test_month_ends_of_an_empty_ledger_are_empty(conn):
+    assert LedgerService(conn).month_ends(through=date(2025, 1, 1)) == []
+
+
+def test_positions_sum_an_isin_across_accounts(conn, tr_account, synthetic):
+    other = AccountService(conn).add("TR Other", "trade_republic", owner="Alex")
+    _commit_rows(conn, tr_account, [_buy(synthetic, "2025-01-02", "2", "-150.00")])
+    _commit_rows(conn, other, [_buy(synthetic, "2025-01-03", "1", "-100.00", fee="-1.00")])
+
+    [position] = LedgerService(conn).positions_at_cost()
+
+    template = next(r for r in synthetic.rows if r["type"] == "BUY")
+    assert position.isin == template["symbol"]
+    assert position.instrument_name == template["name"]
+    assert position.asset_class == template["asset_class"]
+    assert (position.quantity, position.cost) == (Decimal(3), Decimal("251.00"))
+    assert [p.quantity for p in LedgerService(conn).positions_at_cost("TR Other")] == [1]
+
+
+def test_positions_keep_average_cost_after_partial_sale(conn, tr_account, synthetic):
+    buy = _buy(synthetic, "2025-01-02", "20", "-600.00", fee="-1.00")
+    sell = _row(
+        synthetic, "SELL", "2025-02-02",
+        symbol=buy["symbol"], name=buy["name"], asset_class=buy["asset_class"],
+        shares="-5", price="40", amount="200.00", fee="-1.00", tax="",
+    )  # fmt: skip
+    _commit_rows(conn, tr_account, [buy, sell])
+    [position] = LedgerService(conn).positions_at_cost()
+    assert (position.quantity, position.cost) == (Decimal(15), Decimal("450.75"))
+
+
+def test_sold_out_position_is_not_listed(conn, tr_account, synthetic):
+    buy = _buy(synthetic, "2025-01-02", "5", "-200.00")
+    sell = _row(
+        synthetic, "SELL", "2025-02-02",
+        symbol=buy["symbol"], name=buy["name"], asset_class=buy["asset_class"],
+        shares="-5", price="40", amount="200.00", fee="", tax="",
+    )  # fmt: skip
+    _commit_rows(conn, tr_account, [buy, sell])
+    assert LedgerService(conn).positions_at_cost() == []
+
+
+def test_positions_are_listed_by_cost_largest_first(conn, trade_republic):
+    positions = LedgerService(conn).positions_at_cost()
+    assert len(positions) > 1
+    assert [p.cost for p in positions] == sorted((p.cost for p in positions), reverse=True)
+    assert sum(p.cost for p in positions) == LedgerService(conn).history()[-1].positions_at_cost
+
+
+def test_net_worth_by_account(conn, tr_account, synthetic):
+    _commit_rows(
+        conn,
+        tr_account,
+        [
+            _row(synthetic, "CUSTOMER_INBOUND", "2025-01-15", amount="1000"),
+            _buy(synthetic, "2025-03-02", "2", "-150.00"),
+        ],
+    )
+    AccountService(conn).add("N26 Main", "n26", owner="Alex", export_account_name="Main Account")
+
+    by_account = LedgerService(conn).net_worth_by_account()
+
+    assert [
+        (a.account, a.institution, a.cash, a.positions_at_cost, a.total) for a in by_account
+    ] == [
+        ("N26 Main", "n26", Decimal(0), Decimal(0), Decimal(0)),  # no entries yet
+        ("TR Depot", "trade_republic", Decimal(850), Decimal(150), Decimal(1000)),
+    ]

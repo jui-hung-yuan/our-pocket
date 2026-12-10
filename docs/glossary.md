@@ -17,7 +17,7 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | stage | Store a batch's rows and flags without touching the ledger | `BatchStore.stage`, status `staged` |
 | commit / reject | End a batch's review: its new rows enter the ledger, or none do | statuses `committed`, `rejected` |
 | reject at intake | Refuse a file before parsing (unknown schema, wrong institution) | `reject_at_intake` |
-| review | Looking at a staged batch's flags before committing or rejecting it | Review page, `batch show` |
+| review | Looking at a staged batch's flags before committing or rejecting it | `batch show`; the Review screen (U11) later |
 | flag | Something about a row or file that can't be trusted as read: code, severity, message | `Flag`, `import_flag` |
 | severity | `error` blocks the commit, `warning` needs accepting, `info` is audit trail | `FLAG_SEVERITIES` |
 | duplicate | A row already in the ledger; skipped on commit | `duplicate_of`, flag `already_in_ledger` |
@@ -48,7 +48,8 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | asset class | Stock, ETF, …, as the export names it | `asset_class` |
 | at cost / at market | A position valued at what was paid (average cost), or at today's price | `CostBasis` |
 | balance | Cash in one account | `CashBalance` |
-| net worth | Cash plus positions, across accounts | Balances page "Total" |
+| net worth | Cash plus positions, across accounts | Net worth screen, `/api/accounts/net-worth` |
+| month end | Cash and positions at cost at the end of a month; for the current month, today | `LedgerService.month_ends` |
 | snapshot | Cash and positions as an app shows them, typed in by hand | `AppSnapshot` |
 | reconciliation | The ledger checked against a snapshot | `ReconciliationService` |
 

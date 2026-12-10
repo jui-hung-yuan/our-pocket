@@ -49,3 +49,11 @@ def test_selling_more_than_held_is_refused(bought):
         cost.buy("X", bought, Decimal("10"))
     with pytest.raises(MissingBuys, match="2025-03-01: sold 2 of X"):
         cost.sell("X", Decimal(2), DAY)
+
+
+def test_holdings_are_quantity_and_cost_per_key():
+    cost = CostBasis()
+    cost.buy("X", Decimal(10), Decimal("100"))
+    cost.buy("Y", Decimal(1), Decimal(0))  # bought at no cost: still held
+    cost.sell("X", Decimal(4), DAY)
+    assert cost.holdings() == {"X": (Decimal(6), Decimal(60)), "Y": (Decimal(1), Decimal(0))}
