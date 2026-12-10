@@ -568,3 +568,17 @@ checked by `lint-imports` in `make boundaries`.
 modules, so a lower layer can't reach a higher one by a detour; a failure prints the import chain.
 The API rule stays direct-only, since the services it calls use `etl` and `sqlalchemy` themselves.
 A file of its own keeps `pyproject.toml` short.
+
+### D-047: Net worth shows every month end at cost, scrolls back, filters to one account
+*2026-12-10*
+
+**Chose:** monthly stacked bars (cash, then each asset class at cost) for every month since the
+first entry; the chart opens at today and scrolls left, the axis fixed. A pill row filters
+everything to one account. Month ends are computed in `LedgerService.month_ends`, not in React.
+The hero's delta is the change since the month before (a first try counted from a year back: it
+switched base after the first year and said little about the month shown).
+**Over:** 1Y / 3Y / All pills, a year-by-year pager, and bars stacked by account (tried in a
+mockup); an at-market toggle before daily prices exist.
+**Why:** scrolling shows all history with no extra control, and on a wide screen most of it fits.
+Filtering keeps the asset split that stacking by account would lose. The screen says positions
+are at cost until prices arrive (U19).

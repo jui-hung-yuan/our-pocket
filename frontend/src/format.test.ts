@@ -1,6 +1,15 @@
 import { describe, expect, test } from "vitest";
 
-import { formatCount, formatDay, formatDaysSince, formatInstitution } from "./format";
+import {
+  formatAssetClass,
+  formatCount,
+  formatDay,
+  formatDaysSince,
+  formatEuros,
+  formatInstitution,
+  formatMonth,
+  formatSignedEuros,
+} from "./format";
 
 describe("formatDaysSince", () => {
   test("an account never committed says so", () => expect(formatDaysSince(null)).toBe("Never"));
@@ -26,4 +35,30 @@ describe("formatInstitution", () => {
   });
   test("an unknown one as stored, not blank", () =>
     expect(formatInstitution("comdirect")).toBe("comdirect"));
+});
+
+describe("formatEuros", () => {
+  test("whole euros, US style", () => expect(formatEuros(35694.4)).toBe("€35,694"));
+  test("a negative amount with a minus sign", () => expect(formatEuros(-48.2)).toBe("−€48"));
+});
+
+describe("formatSignedEuros", () => {
+  test("a gain says plus", () => expect(formatSignedEuros(4582)).toBe("+€4,582"));
+  test("a loss says minus", () => expect(formatSignedEuros(-48.2)).toBe("−€48"));
+  test("no change has no sign to read wrong", () => expect(formatSignedEuros(0.3)).toBe("€0"));
+});
+
+describe("formatAssetClass", () => {
+  test("the export's classes by the words on screen", () => {
+    expect(formatAssetClass("FUND", false)).toBe("ETF");
+    expect(formatAssetClass("FUND", true)).toBe("ETFs");
+    expect(formatAssetClass("STOCK", true)).toBe("Stocks");
+    expect(formatAssetClass("", true)).toBe("Unclassified");
+  });
+  test("an unknown class readable, not blank", () => expect(formatAssetClass("BOND", true)).toBe("Bond"));
+});
+
+describe("formatMonth", () => {
+  test("short month and year", () => expect(formatMonth("2026-03")).toBe("Mar 2026"));
+  test("long", () => expect(formatMonth("2025-12", true)).toBe("December 2025"));
 });
