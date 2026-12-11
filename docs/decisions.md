@@ -395,7 +395,8 @@ needing a frontend: it earns its place when another program reads the data, like
 a stored layer of daily balances (it would go stale after every import and repeat the logic).
 **Why:** one app covers V1 items 5 and 6. Computing history takes milliseconds at this size;
 revisit stored aggregates when it doesn't, or when a tool other than this code reads the database.
-*FastAPI brought forward by D-045: the React app is that second client.*
+*FastAPI brought forward by D-045: the React app is that second client. The Streamlit app is
+retired by D-048.*
 
 ### D-033: Conventional Commits and one pull request template
 *2026-11-26*
@@ -521,7 +522,7 @@ be React with shadcn/ui, Tailwind and Recharts; the mockups use the same token n
 **Over:** the Streamlit look (D-032), and a dark theme.
 **Why:** the first all-in-one mockup had too many words and buttons; screens built to a short
 rulebook, and checked against it, stayed lean. Supersedes the Streamlit app of D-032 once the
-React app replaces it.
+React app replaces it (done: D-048).
 
 ### D-043: The LLM rates each suggestion high, middle or low; spending counts suggestions
 *2026-12-08*
@@ -568,3 +569,26 @@ checked by `lint-imports` in `make boundaries`.
 modules, so a lower layer can't reach a higher one by a detour; a failure prints the import chain.
 The API rule stays direct-only, since the services it calls use `etl` and `sqlalchemy` themselves.
 A file of its own keeps `pyproject.toml` short.
+
+### D-047: Net worth shows every month end at cost, scrolls back, filters to one account
+*2026-12-10*
+
+**Chose:** monthly stacked bars (cash, then each asset class at cost) for every month since the
+first entry; the chart opens at today and scrolls left, the axis fixed. A pill row filters
+everything to one account. Month ends are computed in `LedgerService.month_ends`, not in React.
+The hero's delta is the change since the month before (a first try counted from a year back: it
+switched base after the first year and said little about the month shown).
+**Over:** 1Y / 3Y / All pills, a year-by-year pager, and bars stacked by account (tried in a
+mockup); an at-market toggle before daily prices exist.
+**Why:** scrolling shows all history with no extra control, and on a wide screen most of it fits.
+Filtering keeps the asset split that stacking by account would lose. The screen says positions
+are at cost until prices arrive (U19).
+
+### D-048: Streamlit retired before Review moves to React; review with the CLI meanwhile
+*2026-12-10*
+
+**Chose:** delete the Streamlit app once Net worth is in React; staged batches are reviewed with
+`our-pocket batch show / commit / reject` until the React Review screen (U11).
+**Over:** porting the Streamlit Review page first, or keeping Streamlit for Review only.
+**Why:** the Streamlit page can't correct an entry, so a port would be replaced by U11; the CLI
+applies the same rules, since both call `BatchStore`. One app to run and keep in step.

@@ -52,3 +52,10 @@ body {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

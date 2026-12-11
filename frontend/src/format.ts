@@ -26,3 +26,40 @@ const INSTITUTIONS: Record<string, string> = { trade_republic: "Trade Republic",
 export function formatInstitution(institution: string): string {
   return INSTITUTIONS[institution] ?? institution;
 }
+
+const euros = new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+
+/** Whole euros: "€35,694", "−€48" (a true minus sign). */
+export function formatEuros(value: number): string {
+  const rounded = Math.round(value);
+  return (rounded < 0 ? "−" : "") + euros.format(Math.abs(rounded));
+}
+
+/** A change: "+€4,582", "−€48"; no sign when it rounds to nothing. */
+export function formatSignedEuros(value: number): string {
+  return (Math.round(value) > 0 ? "+" : "") + formatEuros(value);
+}
+
+const ASSET_CLASSES: Record<string, [string, string]> = {
+  STOCK: ["Stock", "Stocks"],
+  FUND: ["ETF", "ETFs"],
+  "": ["Unclassified", "Unclassified"],
+};
+
+/** An asset class as the export names it ("FUND") by the word on screen ("ETFs"). */
+export function formatAssetClass(assetClass: string, plural: boolean): string {
+  const known = ASSET_CLASSES[assetClass];
+  if (known) return known[plural ? 1 : 0];
+  return assetClass.charAt(0) + assetClass.slice(1).toLowerCase();
+}
+
+const LONG_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** A month ("2026-03") as "Mar 2026", or "March 2026" when `long`. */
+export function formatMonth(month: string, long = false): string {
+  const [year, number] = month.split("-").map(Number);
+  return `${(long ? LONG_MONTHS : MONTHS)[number - 1]} ${year}`;
+}
