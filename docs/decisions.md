@@ -592,3 +592,15 @@ are at cost until prices arrive (U19).
 **Over:** porting the Streamlit Review page first, or keeping Streamlit for Review only.
 **Why:** the Streamlit page can't correct an entry, so a port would be replaced by U11; the CLI
 applies the same rules, since both call `BatchStore`. One app to run and keep in step.
+
+### D-052: Accounts are keyed by id below the edges; institutions are an enum
+*2026-12-14*
+
+**Chose:** services, the API (`?account_id=`) and React state pass account ids; names are turned
+into ids only where a person types them (CLI, snapshot files). `Institution` is a `StrEnum`
+the parsers declare, typed through the API into the frontend.
+**Over:** account names as keys (the account name is editable in principle); institution as free
+text checked at runtime; a Postgres enum type (adding a value needs a migration).
+**Why:** a rename must not lose an account's history or a client's filter. The enum makes a typo
+a type error and makes the frontend name every institution. Numbered after D-049 to D-051 on
+the categories branch.

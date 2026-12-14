@@ -14,6 +14,7 @@ from typing import Any, cast
 from sqlalchemy import ColumnElement, Connection, Row, Select, func, select
 
 from our_pocket.db.schema import account, ledger_entry
+from our_pocket.etl.models import Institution
 from our_pocket.services.cost_basis import CostBasis
 
 
@@ -61,8 +62,9 @@ class PositionAtCost:
 class AccountNetWorth:
     """One account's cash and positions at cost after its latest entry."""
 
+    account_id: int
     account: str
-    institution: str
+    institution: Institution
     cash: Decimal
     positions_at_cost: Decimal
 
@@ -76,7 +78,7 @@ class LedgerService:
         self.conn = conn
 
     def positions(
-        self, account_name: str | None = None, as_of: date | None = None
+        self, account_id: int | None = None, as_of: date | None = None
     ) -> dict[str, Decimal]:
         """Net quantity per ISIN from buys and sells (non-zero positions only), counting
         entries booked on or before `as_of`."""
@@ -88,11 +90,9 @@ class LedgerService:
             .having(qty != 0)
             .order_by(ledger_entry.c.isin)
         )
-        return dict(self.conn.execute(self._for_account(stmt, account_name)).all())
+        return dict(self.conn.execute(self._for_account(stmt, account_id)).all())
 
-    def cash_balance(
-        self, account_name: str | None = None, as_of: date | None = None
-    ) -> CashBalance:
+    def cash_balance(self, account_id: int | None = None, as_of: date | None = None) -> CashBalance:
         """Cash at the end of `as_of` (or of everything committed), from cash effects."""
         unverified = ledger_entry.c.cash_effect.is_(None)
         stmt = select(
@@ -100,11 +100,11 @@ class LedgerService:
             func.count().filter(unverified),
             func.coalesce(func.sum(ledger_entry.c.amount).filter(unverified), 0),
         ).where(*self._until(as_of))
-        known, entries, amount = self.conn.execute(self._for_account(stmt, account_name)).one()
+        known, entries, amount = self.conn.execute(self._for_account(stmt, account_id)).one()
         return CashBalance(Decimal(known), entries, Decimal(amount))
 
     def totals_by_type(
-        self, account_name: str | None = None
+        self, account_id: int | None = None
     ) -> dict[str, tuple[int, Decimal | None]]:
         """Entry count and summed cash effect per entry type."""
         stmt = (
@@ -113,10 +113,10 @@ class LedgerService:
             .order_by(ledger_entry.c.entry_type)
         )
         return {
-            t: (n, cash) for t, n, cash in self.conn.execute(self._for_account(stmt, account_name))
+            t: (n, cash) for t, n, cash in self.conn.execute(self._for_account(stmt, account_id))
         }
 
-    def taxes(self, account_name: str | None = None) -> dict[str, tuple[int, Decimal]]:
+    def taxes(self, account_id: int | None = None) -> dict[str, tuple[int, Decimal]]:
         """Entry count and summed `tax` per entry type, for entries with non-zero tax.
 
         Negative is tax withheld, positive is tax refunded (e.g. loss offsetting).
@@ -127,12 +127,10 @@ class LedgerService:
             .group_by(ledger_entry.c.entry_type)
             .order_by(ledger_entry.c.entry_type)
         )
-        return {
-            t: (n, tax) for t, n, tax in self.conn.execute(self._for_account(stmt, account_name))
-        }
+        return {t: (n, tax) for t, n, tax in self.conn.execute(self._for_account(stmt, account_id))}
 
     def history(
-        self, account_name: str | None = None, institution: str | None = None
+        self, account_id: int | None = None, institution: Institution | None = None
     ) -> list[HistoryPoint]:
         """Cash and positions at cost at the end of every day with entries, oldest first,
         for one account, one institution's accounts, or all of them. Raises MissingBuys if
@@ -150,7 +148,7 @@ class LedgerService:
         points: list[HistoryPoint] = []
         cash = Decimal(0)
         costs: defaultdict[str, CostBasis] = defaultdict(CostBasis)
-        for entry in self.conn.execute(self._for_account(stmt, account_name, institution)):
+        for entry in self.conn.execute(self._for_account(stmt, account_id, institution)):
             cash += entry.cash_effect or 0
             self._replay_trade(costs, entry)
             by_class = {asset_class: c.total for asset_class, c in costs.items() if c.total}
@@ -161,11 +159,11 @@ class LedgerService:
                 points.append(point)
         return points
 
-    def month_ends(self, account_name: str | None = None, *, through: date) -> list[HistoryPoint]:
+    def month_ends(self, account_id: int | None = None, *, through: date) -> list[HistoryPoint]:
         """Cash and positions at cost at the end of every month from the first entry's through
         `through`'s month, which ends on `through`. A month without entries repeats the one
         before. Raises MissingBuys, as history() does."""
-        points = [p for p in self.history(account_name) if p.day <= through]
+        points = [p for p in self.history(account_id) if p.day <= through]
         month_ends: list[HistoryPoint] = []
         if not points:
             return month_ends
@@ -180,7 +178,7 @@ class LedgerService:
             month = following
         return month_ends
 
-    def positions_at_cost(self, account_name: str | None = None) -> list[PositionAtCost]:
+    def positions_at_cost(self, account_id: int | None = None) -> list[PositionAtCost]:
         """Shares still held per ISIN, summed over the accounts asked for, each account's at
         average cost as in history(); largest cost first. Raises MissingBuys."""
         le = ledger_entry.c
@@ -200,7 +198,7 @@ class LedgerService:
         )
         costs: defaultdict[str, CostBasis] = defaultdict(CostBasis)
         names: dict[str, str] = {}
-        for entry in self.conn.execute(self._for_account(stmt, account_name)):
+        for entry in self.conn.execute(self._for_account(stmt, account_id)):
             self._replay_trade(costs, entry)
             if entry.instrument_name:
                 names[entry.isin] = entry.instrument_name
@@ -222,14 +220,20 @@ class LedgerService:
         """Every account by name, at its latest entry; zero for one without entries.
         Raises MissingBuys."""
         accounts = self.conn.execute(
-            select(account.c.name, account.c.institution).order_by(account.c.name)
+            select(account.c.id, account.c.name, account.c.institution).order_by(account.c.name)
         )
         by_account = []
-        for name, institution in accounts:
-            history = self.history(name)
+        for account_id, name, institution in accounts:
+            history = self.history(account_id)
             latest = history[-1] if history else HistoryPoint(date.min, Decimal(0), {})
             by_account.append(
-                AccountNetWorth(name, institution, latest.cash, latest.positions_at_cost)
+                AccountNetWorth(
+                    account_id,
+                    name,
+                    Institution(institution),
+                    latest.cash,
+                    latest.positions_at_cost,
+                )
             )
         return by_account
 
@@ -258,11 +262,12 @@ class LedgerService:
 
     @staticmethod
     def _for_account(
-        stmt: Select[Any], account_name: str | None, institution: str | None = None
+        stmt: Select[Any], account_id: int | None, institution: Institution | None = None
     ) -> Select[Any]:
-        conditions = [account.c.name == account_name] if account_name is not None else []
-        if institution is not None:
-            conditions.append(account.c.institution == institution)
-        if not conditions:
+        if account_id is not None:
+            stmt = stmt.where(ledger_entry.c.account_id == account_id)
+        if institution is None:
             return stmt
-        return stmt.join(account, account.c.id == ledger_entry.c.account_id).where(*conditions)
+        return stmt.join(account, account.c.id == ledger_entry.c.account_id).where(
+            account.c.institution == institution
+        )

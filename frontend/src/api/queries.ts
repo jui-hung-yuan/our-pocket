@@ -18,13 +18,13 @@ export function useBatchHistory(status?: BatchStatus) {
   return useQuery({ queryKey: ["batches", status ?? "all"], queryFn: () => fetchBatches(status) });
 }
 
-/** `account` null: every account. */
-export function useMonthEnds(account: string | null) {
-  return useQuery({ queryKey: ["ledger", "month-ends", account], queryFn: () => fetchMonthEnds(account) });
+/** `accountId` null: every account. */
+export function useMonthEnds(accountId: number | null) {
+  return useQuery({ queryKey: ["ledger", "month-ends", accountId], queryFn: () => fetchMonthEnds(accountId) });
 }
 
-export function usePositions(account: string | null) {
-  return useQuery({ queryKey: ["ledger", "positions", account], queryFn: () => fetchPositions(account) });
+export function usePositions(accountId: number | null) {
+  return useQuery({ queryKey: ["ledger", "positions", accountId], queryFn: () => fetchPositions(accountId) });
 }
 
 export function useNetWorthByAccount() {

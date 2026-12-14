@@ -45,23 +45,27 @@ function Hero({ monthEnds, shown, account }: { monthEnds: MonthEnd[]; shown: num
 
 /** Net worth at each month's end, at cost, for every account or one (U7). */
 export function NetWorthPage() {
-  const [account, setAccount] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const accounts = useNetWorthByAccount();
   // The pills come from freshness, which can't fail on a sale with missing buys: one broken
   // account then still leaves the others to look at.
   const freshness = useFreshness();
-  const monthEnds = useMonthEnds(account);
-  const positions = usePositions(account);
+  const monthEnds = useMonthEnds(accountId);
+  const positions = usePositions(accountId);
 
-  const choose = (next: string | null) => {
-    setAccount(next);
+  const choose = (next: number | null) => {
+    setAccountId(next);
     setSelected(null);
   };
   const ends = monthEnds.data ?? [];
   const parts = stackParts(ends);
   const shown = selected ?? ends.length - 1;
-  const names = (freshness.data ?? []).map((row) => row.account).sort((a, b) => a.localeCompare(b));
+  // Ids pick the account; names are only shown.
+  const choices = (freshness.data ?? [])
+    .map((row): [string, string] => [String(row.account_id), row.account])
+    .sort(([, a], [, b]) => a.localeCompare(b));
+  const account = choices.find(([id]) => id === String(accountId))?.[1] ?? null;
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-4">
@@ -75,7 +79,7 @@ export function NetWorthPage() {
             <div className="num text-[40px] leading-none font-bold tracking-tight">–</div>
             {monthEnds.isSuccess && (
               <div className="mt-2 text-muted-foreground">
-                {account === null ? (
+                {accountId === null ? (
                   <>
                     No committed entries yet: import an export with <code>our-pocket import</code>, then
                     commit it with <code>our-pocket batch commit</code>.
@@ -89,20 +93,20 @@ export function NetWorthPage() {
         )}
 
         <Card>
-          {names.length > 1 && (
+          {choices.length > 1 && (
             <div className="mb-4">
               <Pills
                 inCard
                 label="Account"
-                value={account ?? ALL}
-                onChange={(key) => choose(key === ALL ? null : key)}
-                options={[[ALL, "All accounts"], ...names.map((name): [string, string] => [name, name])]}
+                value={accountId === null ? ALL : String(accountId)}
+                onChange={(key) => choose(key === ALL ? null : Number(key))}
+                options={[[ALL, "All accounts"], ...choices]}
               />
             </div>
           )}
           {ends.length > 0 && (
             <MonthBars
-              key={account ?? ALL}
+              key={accountId ?? ALL}
               monthEnds={ends}
               parts={parts}
               selected={selected}
@@ -139,7 +143,7 @@ export function NetWorthPage() {
       <div className="grid content-start gap-3 lg:pt-[92px]">
         {positions.data && positions.data.length > 0 && <PositionList positions={positions.data} />}
         {accounts.data && accounts.data.length > 0 && (
-          <AccountList accounts={accounts.data} chosen={account} onChoose={choose} />
+          <AccountList accounts={accounts.data} chosen={accountId} onChoose={choose} />
         )}
         {accounts.error && <p className="px-1 text-[13px] text-destructive">{accounts.error.message}</p>}
         <p className="px-1 text-[13px] text-muted-foreground">

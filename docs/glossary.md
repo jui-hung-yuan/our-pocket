@@ -34,7 +34,7 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | raw row → staged row → ledger entry | One row in each layer: as read, as parsed, as committed | `raw_row`, `staged_row` (`ParsedRow` before it is stored), `ledger_entry` |
 | entry | What a person sees: one booking, in any layer. Not "transaction" | — |
 | account | One account at one institution; each N26 space is one | `account` |
-| institution | Trade Republic, N26 | `institution` |
+| institution | Trade Republic, N26 | `Institution`, `institution` |
 | space | An N26 sub-account, named in the export's `Account Name` | `export_account_name` |
 | household, member | The people sharing the ledger; every member sees every account | `household`, `person` |
 | owner, joint | The member an account belongs to; joint: no owner | `owner_person_id` NULL |

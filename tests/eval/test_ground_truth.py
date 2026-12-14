@@ -144,8 +144,8 @@ def test_trade_republic_ledger_matches_the_generator(conn, trade_republic):
     BatchStore(conn).commit(batch_id)
 
     ledger = LedgerService(conn)
-    assert ledger.positions(tr_account.name) == trade_republic.positions
-    cash = ledger.cash_balance(tr_account.name)
+    assert ledger.positions(tr_account.id) == trade_republic.positions
+    cash = ledger.cash_balance(tr_account.id)
     assert (cash.known, cash.unverified_entries) == (trade_republic.cash, 0)
 
 
@@ -156,5 +156,5 @@ def test_n26_ledger_matches_the_generator(conn, n26):
         added = accounts.add(f"N26 {i}", "n26", owner="Alex", export_account_name=space)
         batch_id = ImportPipeline(conn).run(n26.to_csv_bytes(space), f"{i}.csv", added)
         BatchStore(conn).commit(batch_id)
-        cash = LedgerService(conn).cash_balance(added.name)
+        cash = LedgerService(conn).cash_balance(added.id)
         assert (cash.known, cash.unverified_entries) == (n26.balances()[space], 0)

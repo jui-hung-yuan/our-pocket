@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from our_pocket.db.schema import account
 from our_pocket.etl.load import BatchStore
 from our_pocket.etl.pipeline import ImportPipeline
 from our_pocket.services import AccountService, LedgerService, MissingBuys
@@ -59,34 +60,34 @@ def test_household_total_counts_every_space_once(conn, synthetic_n26):
     """P2: space transfers leave the household total unchanged, so the total is the
     sum of the spaces' balances, and of each account's own history."""
     accounts = AccountService(conn)
-    names = []
+    account_ids = []
     for i, space in enumerate(synth_n26.SPACES):
         account = accounts.add(f"N26 {i}", "n26", owner="Alex", export_account_name=space)
         _commit(conn, account, synthetic_n26.to_csv_bytes(space), f"{i}.csv")
-        names.append(account.name)
+        account_ids.append(account.id)
     ledger = LedgerService(conn)
     household = ledger.history()[-1]
     assert household.total == sum(synthetic_n26.balances().values())
-    assert household.total == sum(ledger.history(name)[-1].total for name in names)
+    assert household.total == sum(ledger.history(i)[-1].total for i in account_ids)
     assert household.positions_at_cost == 0
 
 
-def test_one_account_only(conn, trade_republic, synthetic_n26):
+def test_one_account_only(conn, tr_account, trade_republic, synthetic_n26):
     space = synth_n26.SPACES[0]
     n26 = AccountService(conn).add("N26", "n26", owner="Alex", export_account_name=space)
     _commit(conn, n26, synthetic_n26.to_csv_bytes(space), "n26.csv")
-    assert LedgerService(conn).history("TR Depot")[-1].cash == trade_republic.cash
+    assert LedgerService(conn).history(tr_account.id)[-1].cash == trade_republic.cash
 
 
-def test_one_institution_only(conn, trade_republic, synthetic_n26):
+def test_one_institution_only(conn, tr_account, trade_republic, synthetic_n26):
     accounts = AccountService(conn)
     for i, space in enumerate(synth_n26.SPACES):
         account = accounts.add(f"N26 {i}", "n26", owner="Alex", export_account_name=space)
         _commit(conn, account, synthetic_n26.to_csv_bytes(space), f"{i}.csv")
     ledger = LedgerService(conn)
     assert ledger.history(institution="n26")[-1].total == sum(synthetic_n26.balances().values())
-    assert ledger.history(institution="trade_republic") == ledger.history("TR Depot")
-    assert ledger.history("TR Depot", institution="n26") == []  # both conditions apply
+    assert ledger.history(institution="trade_republic") == ledger.history(tr_account.id)
+    assert ledger.history(tr_account.id, institution="n26") == []  # both conditions apply
 
 
 def test_last_entry_id_changes_with_each_commit(conn, tr_account, synthetic):
@@ -199,11 +200,18 @@ def test_month_ends_for_one_account(conn, tr_account, synthetic):
     other = AccountService(conn).add("TR Other", "trade_republic", owner="Alex")
     _commit_rows(conn, tr_account, [_row(synthetic, "CUSTOMER_INBOUND", "2025-01-15", amount="10")])
     _commit_rows(conn, other, [_row(synthetic, "CUSTOMER_INBOUND", "2025-02-15", amount="99")])
-    month_ends = LedgerService(conn).month_ends("TR Depot", through=date(2025, 2, 20))
+    month_ends = LedgerService(conn).month_ends(tr_account.id, through=date(2025, 2, 20))
     assert [(p.day, p.total) for p in month_ends] == [
         (date(2025, 1, 31), Decimal(10)),
         (date(2025, 2, 20), Decimal(10)),
     ]
+
+
+def test_month_ends_follow_an_account_through_a_rename(conn, tr_account, synthetic):
+    _commit_rows(conn, tr_account, [_row(synthetic, "CUSTOMER_INBOUND", "2025-01-15", amount="10")])
+    before = LedgerService(conn).month_ends(tr_account.id, through=date(2025, 1, 20))
+    conn.execute(account.update().where(account.c.id == tr_account.id).values(name="Renamed"))
+    assert LedgerService(conn).month_ends(tr_account.id, through=date(2025, 1, 20)) == before
 
 
 def test_month_ends_of_an_empty_ledger_are_empty(conn):
@@ -222,7 +230,7 @@ def test_positions_sum_an_isin_across_accounts(conn, tr_account, synthetic):
     assert position.instrument_name == template["name"]
     assert position.asset_class == template["asset_class"]
     assert (position.quantity, position.cost) == (Decimal(3), Decimal("251.00"))
-    assert [p.quantity for p in LedgerService(conn).positions_at_cost("TR Other")] == [1]
+    assert [p.quantity for p in LedgerService(conn).positions_at_cost(other.id)] == [1]
 
 
 def test_positions_keep_average_cost_after_partial_sale(conn, tr_account, synthetic):
@@ -264,13 +272,16 @@ def test_net_worth_by_account(conn, tr_account, synthetic):
             _buy(synthetic, "2025-03-02", "2", "-150.00"),
         ],
     )
-    AccountService(conn).add("N26 Main", "n26", owner="Alex", export_account_name="Main Account")
+    n26 = AccountService(conn).add(
+        "N26 Main", "n26", owner="Alex", export_account_name="Main Account"
+    )
 
     by_account = LedgerService(conn).net_worth_by_account()
 
     assert [
-        (a.account, a.institution, a.cash, a.positions_at_cost, a.total) for a in by_account
+        (a.account_id, a.account, a.institution, a.cash, a.positions_at_cost, a.total)
+        for a in by_account
     ] == [
-        ("N26 Main", "n26", Decimal(0), Decimal(0), Decimal(0)),  # no entries yet
-        ("TR Depot", "trade_republic", Decimal(850), Decimal(150), Decimal(1000)),
+        (n26.id, "N26 Main", "n26", Decimal(0), Decimal(0), Decimal(0)),  # no entries yet
+        (tr_account.id, "TR Depot", "trade_republic", Decimal(850), Decimal(150), Decimal(1000)),
     ]

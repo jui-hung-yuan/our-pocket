@@ -26,7 +26,7 @@ from datetime import datetime, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from our_pocket.etl.models import ParsedRow, RawRow
+from our_pocket.etl.models import Institution, ParsedRow, RawRow
 from our_pocket.etl.parse.base import Parser
 from our_pocket.etl.parse.validators import is_valid_iban
 
@@ -92,7 +92,7 @@ TOLERANCE = Decimal("0.01")
 
 
 class N26V1(Parser):
-    institution = "n26"
+    institution = Institution.N26
     schema_name = "transactions_csv"
     schema_version = 1
     parser_version = "4"

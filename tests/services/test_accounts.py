@@ -1,10 +1,10 @@
-"""Accounts: lookup by name, and by the name an export uses for them (N26 spaces)."""
+"""Accounts: lookup by name or id, and by the name an export uses for them (N26 spaces)."""
 
 import pytest
 from sqlalchemy import text
 
-from our_pocket.db.schema import ENTRY_TYPES
-from our_pocket.services import AccountNotFound, AccountService
+from our_pocket.db.schema import ENTRY_TYPES, account
+from our_pocket.services import AccountNotFound, AccountService, Institution
 
 pytestmark = pytest.mark.db
 
@@ -12,6 +12,19 @@ pytestmark = pytest.mark.db
 def test_unknown_account(conn):
     with pytest.raises(AccountNotFound):
         AccountService(conn).get("nope")
+    with pytest.raises(AccountNotFound):
+        AccountService(conn).get_by_id(999999)
+
+
+def test_an_account_is_found_by_its_id_after_a_rename(conn):
+    created = AccountService(conn).add("TR", "trade_republic", owner="Alex")
+    conn.execute(account.update().where(account.c.id == created.id).values(name="TR Depot"))
+    assert AccountService(conn).get_by_id(created.id).name == "TR Depot"
+
+
+def test_institution_is_read_back_as_the_enum(conn):
+    AccountService(conn).add("TR", "trade_republic", owner="Alex")
+    assert AccountService(conn).get("TR").institution is Institution.TRADE_REPUBLIC
 
 
 def test_accounts_are_listed_by_name(conn):

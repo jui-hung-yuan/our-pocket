@@ -4,6 +4,7 @@ Services own a database connection and speak in domain terms (accounts, position
 so no interface ever builds SQL itself.
 """
 
+from our_pocket.etl.models import Institution
 from our_pocket.services.accounts import AccountNotFound, AccountService
 from our_pocket.services.batches import (
     STALE_AFTER_DAYS,
@@ -36,6 +37,7 @@ __all__ = [
     "BatchSummary",
     "CashBalance",
     "HistoryPoint",
+    "Institution",
     "LedgerService",
     "MissingBuys",
     "PositionAtCost",

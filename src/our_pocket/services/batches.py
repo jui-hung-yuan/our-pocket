@@ -11,14 +11,16 @@ from datetime import date, datetime
 from sqlalchemy import Connection, func, select
 
 from our_pocket.db.schema import BATCH_STATUSES, account, import_batch, staged_row
+from our_pocket.etl.models import Institution
 
 STALE_AFTER_DAYS = 14
 
 
 @dataclass(frozen=True)
 class AccountFreshness:
+    account_id: int
     account: str
-    institution: str
+    institution: Institution
     last_committed_on: date | None
     days_since_commit: int | None
     data_through: date | None
@@ -77,6 +79,7 @@ class BatchService:
         )
         rows = self.conn.execute(
             select(
+                account.c.id,
                 account.c.name,
                 account.c.institution,
                 batches.c.last_committed_at,
@@ -94,8 +97,9 @@ class BatchService:
             days = None if last_committed_on is None else (today - last_committed_on).days
             freshness.append(
                 AccountFreshness(
+                    account_id=row.id,
                     account=row.name,
-                    institution=row.institution,
+                    institution=Institution(row.institution),
                     last_committed_on=last_committed_on,
                     days_since_commit=days,
                     data_through=row.data_through,

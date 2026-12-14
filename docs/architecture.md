@@ -272,12 +272,14 @@ Each layer has its own Postgres schema (D-017).
 ## 6. Adding things
 
 **A new institution (e.g. comdirect):**
-1. `etl/parse/comdirect.py`: `class ComdirectV1(Parser)` with its `institution`,
+1. `Institution.COMDIRECT` in `etl/models.py`, and its name in `frontend/src/format.ts` (the
+   frontend build fails until it has one).
+2. `etl/parse/comdirect.py`: `class ComdirectV1(Parser)` with its `institution`,
    `columns` and `parse_row`. Reuse the base helpers (`decimal`, `iso_date`, `require`). Set
    `account_column` if rows name their account, so imports check it.
-2. Register it in `etl/registry.py:default_registry()`.
-3. `synthetic/comdirect.py`: a seeded generator, with its files in `synthetic.FIXTURES`.
-4. Tests: `tests/etl/parse/test_comdirect.py` for its own rules. Add it to each suite in
+3. Register it in `etl/registry.py:default_registry()`.
+4. `synthetic/comdirect.py`: a seeded generator, with its files in `synthetic.FIXTURES`.
+5. Tests: `tests/etl/parse/test_comdirect.py` for its own rules. Add it to each suite in
    `tests/eval/`: ground truth, a planted defect per flag it can raise (a test fails otherwise),
    and its export in the drift cases.
 

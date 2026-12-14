@@ -28,6 +28,7 @@ from our_pocket.services import (
     AccountNotFound,
     AccountService,
     AppSnapshot,
+    Institution,
     LedgerService,
     Reconciliation,
     ReconciliationService,
@@ -109,10 +110,11 @@ def cmd_batch_reject(args: argparse.Namespace) -> None:
 
 def cmd_ledger(args: argparse.Namespace) -> None:
     with get_engine().connect() as conn:
+        account_id = None if args.account is None else AccountService(conn).get(args.account).id
         ledger = LedgerService(conn)
-        totals = ledger.totals_by_type(args.account)
-        taxes = ledger.taxes(args.account)
-        held = ledger.positions(args.account)
+        totals = ledger.totals_by_type(account_id)
+        taxes = ledger.taxes(account_id)
+        held = ledger.positions(account_id)
     print(f"{'entry type':<16}{'count':>7}{'cash effect':>16}")
     for entry_type, (n, cash) in totals.items():
         print(f"{entry_type:<16}{n:>7}{'—' if cash is None else f'{cash:,.2f}':>16}")
@@ -187,7 +189,10 @@ def build_parser() -> argparse.ArgumentParser:
     add = account_parser.add_parser("add", help="create an account")
     add.add_argument("name")
     add.add_argument(
-        "--institution", required=True, choices=AccountService.supported_institutions()
+        "--institution",
+        required=True,
+        type=Institution,
+        choices=AccountService.supported_institutions(),
     )
     whose = add.add_mutually_exclusive_group(required=True)
     whose.add_argument("--owner", help="person owning the account")

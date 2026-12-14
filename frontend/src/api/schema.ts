@@ -113,12 +113,13 @@ export interface components {
         AccountFreshnessResponse: {
             /** Account */
             account: string;
+            /** Account Id */
+            account_id: number;
             /** Data Through */
             data_through: string | null;
             /** Days Since Commit */
             days_since_commit: number | null;
-            /** Institution */
-            institution: string;
+            institution: components["schemas"]["Institution"];
             /** Is Stale */
             is_stale: boolean;
             /** Last Committed On */
@@ -130,10 +131,11 @@ export interface components {
         AccountNetWorthResponse: {
             /** Account */
             account: string;
+            /** Account Id */
+            account_id: number;
             /** Cash */
             cash: number;
-            /** Institution */
-            institution: string;
+            institution: components["schemas"]["Institution"];
             /** Positions At Cost */
             positions_at_cost: number;
             /** Total */
@@ -175,6 +177,12 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * Institution
+         * @description An institution we have a parser for; its value is what the database stores.
+         * @enum {string}
+         */
+        Institution: "n26" | "trade_republic";
         /** MonthEndResponse */
         MonthEndResponse: {
             /** Cash */
@@ -297,7 +305,7 @@ export interface operations {
     read_month_ends_api_ledger_month_ends_get: {
         parameters: {
             query?: {
-                account?: string | null;
+                account_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -328,7 +336,7 @@ export interface operations {
     read_positions_api_ledger_positions_get: {
         parameters: {
             query?: {
-                account?: string | null;
+                account_id?: number | null;
             };
             header?: never;
             path?: never;

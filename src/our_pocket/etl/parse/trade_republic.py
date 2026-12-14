@@ -17,7 +17,7 @@ from datetime import timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from our_pocket.etl.models import ParsedRow, RawRow
+from our_pocket.etl.models import Institution, ParsedRow, RawRow
 from our_pocket.etl.parse.base import Parser
 from our_pocket.etl.parse.validators import is_valid_iban, is_valid_isin
 
@@ -103,7 +103,7 @@ def _sign(value: Decimal) -> int:
 
 
 class TradeRepublicV1(Parser):
-    institution = "trade_republic"
+    institution = Institution.TRADE_REPUBLIC
     schema_name = "transactions_csv"
     schema_version = 1
     parser_version = "4"

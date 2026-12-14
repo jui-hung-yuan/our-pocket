@@ -74,15 +74,15 @@ Net worth screen. "review" points at `batch show` and the planned Review screen.
 
 ### Services: `services/ledger.py`
 
-- `month_ends(account_name=None, through: date) -> list[HistoryPoint]`: one point per calendar
+- `month_ends(account_id=None, through: date) -> list[HistoryPoint]`: one point per calendar
   month from the first entry's month through `through`'s month. Each point is the latest
   `history()` point on or before the month's last day (or `through`), dated that day. A month
   without entries repeats the previous end. Empty ledger (or scope): `[]`. Raises `MissingBuys`.
-- `positions_at_cost(account_name=None) -> list[PositionAtCost]`: shares still held per ISIN,
+- `positions_at_cost(account_id=None) -> list[PositionAtCost]`: shares still held per ISIN,
   summed over the accounts in scope, each account's cost by average cost (D-031) as in
   `history()`. `PositionAtCost(isin, instrument_name, asset_class, quantity, cost)`, cost
   descending. A position bought at no cost is listed with cost 0. Raises `MissingBuys`.
-- `net_worth_by_account() -> list[AccountNetWorth]`: per account, `account`, `institution`, `cash`,
+- `net_worth_by_account() -> list[AccountNetWorth]`: per account, `account_id`, `account`, `institution`, `cash`,
   `positions_at_cost` (from its latest `history()` point; zeros with no entries), and `total`;
   ordered by name. Raises `MissingBuys`.
 - `CostBasis.holdings()`: quantity and cost per key, so positions use the same arithmetic.
@@ -91,11 +91,11 @@ Net worth screen. "review" points at `batch show` and the planned Review screen.
 
 | Route | Returns |
 |---|---|
-| `GET /api/ledger/month-ends?account=` | `[{month: "2026-12", cash, positions_by_asset_class: {class: cost}, total}]` |
-| `GET /api/ledger/positions?account=` | `[{isin, instrument_name, asset_class, quantity, cost}]` |
-| `GET /api/accounts/net-worth` | `[{account, institution, cash, positions_at_cost, total}]` |
+| `GET /api/ledger/month-ends?account_id=` | `[{month: "2026-12", cash, positions_by_asset_class: {class: cost}, total}]` |
+| `GET /api/ledger/positions?account_id=` | `[{isin, instrument_name, asset_class, quantity, cost}]` |
+| `GET /api/accounts/net-worth` | `[{account_id, account, institution, cash, positions_at_cost, total}]` |
 
-An unknown `account` is 404; `MissingBuys` is 409 with its message (Streamlit showed it the same
+An unknown `account_id` is 404; `MissingBuys` is 409 with its message (Streamlit showed it the same
 way). `through` is today.
 
 ### Frontend: `frontend/src/pages/networth/`

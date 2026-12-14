@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from our_pocket.services import HistoryPoint
+from our_pocket.services import HistoryPoint, Institution
 
 BatchStatus = Literal["staged", "committed", "rejected"]
 
@@ -16,8 +16,9 @@ BatchStatus = Literal["staged", "committed", "rejected"]
 class AccountFreshnessResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    account_id: int
     account: str
-    institution: str
+    institution: Institution
     last_committed_on: date | None
     days_since_commit: int | None
     data_through: date | None
@@ -73,8 +74,9 @@ class PositionResponse(BaseModel):
 class AccountNetWorthResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    account_id: int
     account: str
-    institution: str
+    institution: Institution
     cash: float
     positions_at_cost: float
     total: float

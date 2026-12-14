@@ -33,8 +33,6 @@ describe("formatInstitution", () => {
     expect(formatInstitution("trade_republic")).toBe("Trade Republic");
     expect(formatInstitution("n26")).toBe("N26");
   });
-  test("an unknown one as stored, not blank", () =>
-    expect(formatInstitution("comdirect")).toBe("comdirect"));
 });
 
 describe("formatEuros", () => {

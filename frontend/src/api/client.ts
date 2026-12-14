@@ -8,6 +8,7 @@ export type BatchStatus = BatchSummary["status"];
 export type MonthEnd = Schemas["MonthEndResponse"];
 export type Position = Schemas["PositionResponse"];
 export type AccountNetWorth = Schemas["AccountNetWorthResponse"];
+export type Institution = Schemas["Institution"];
 
 /** An API error with the reason the API gave, when it gave one ("detail"). */
 export class ApiError extends Error {}
@@ -30,16 +31,16 @@ export function fetchBatches(status?: BatchStatus): Promise<BatchSummary[]> {
   return getJson(status ? `/api/batches?status=${status}` : "/api/batches");
 }
 
-function scoped(path: string, account: string | null): string {
-  return account === null ? path : `${path}?account=${encodeURIComponent(account)}`;
+function scoped(path: string, accountId: number | null): string {
+  return accountId === null ? path : `${path}?account_id=${accountId}`;
 }
 
-export function fetchMonthEnds(account: string | null): Promise<MonthEnd[]> {
-  return getJson(scoped("/api/ledger/month-ends", account));
+export function fetchMonthEnds(accountId: number | null): Promise<MonthEnd[]> {
+  return getJson(scoped("/api/ledger/month-ends", accountId));
 }
 
-export function fetchPositions(account: string | null): Promise<Position[]> {
-  return getJson(scoped("/api/ledger/positions", account));
+export function fetchPositions(accountId: number | null): Promise<Position[]> {
+  return getJson(scoped("/api/ledger/positions", accountId));
 }
 
 export function fetchNetWorthByAccount(): Promise<AccountNetWorth[]> {

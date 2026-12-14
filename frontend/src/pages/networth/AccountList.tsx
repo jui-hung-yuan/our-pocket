@@ -3,9 +3,9 @@ import { formatEuros, formatInstitution } from "../../format";
 
 type AccountListProps = {
   accounts: AccountNetWorth[];
-  chosen: string | null;
+  chosen: number | null;
   /** Tapping an account shows only it; tapping it again, every account. */
-  onChoose: (account: string | null) => void;
+  onChoose: (accountId: number | null) => void;
 };
 
 export function AccountList({ accounts, chosen, onChoose }: AccountListProps) {
@@ -14,13 +14,13 @@ export function AccountList({ accounts, chosen, onChoose }: AccountListProps) {
       <div className="label px-4 pt-4 pb-1">Accounts · today</div>
       <ul>
         {accounts.map((account) => (
-          <li key={account.account}>
+          <li key={account.account_id}>
             <button
-              aria-pressed={chosen === account.account}
-              onClick={() => onChoose(chosen === account.account ? null : account.account)}
+              aria-pressed={chosen === account.account_id}
+              onClick={() => onChoose(chosen === account.account_id ? null : account.account_id)}
               className={
                 "flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-secondary " +
-                (chosen === account.account ? "bg-secondary" : "")
+                (chosen === account.account_id ? "bg-secondary" : "")
               }
             >
               <span className="min-w-0">

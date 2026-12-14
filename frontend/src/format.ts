@@ -1,4 +1,5 @@
 // How numbers and dates read on screen: US style, as design.md says.
+import type { Institution } from "./api/client";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const counts = new Intl.NumberFormat("en-US");
@@ -20,11 +21,12 @@ export function formatCount(count: number): string {
   return counts.format(count);
 }
 
-const INSTITUTIONS: Record<string, string> = { trade_republic: "Trade Republic", n26: "N26" };
+// Every institution the API knows must have a name here, or the build fails.
+const INSTITUTIONS: Record<Institution, string> = { trade_republic: "Trade Republic", n26: "N26" };
 
 /** An institution as stored ("trade_republic") by its own name. */
-export function formatInstitution(institution: string): string {
-  return INSTITUTIONS[institution] ?? institution;
+export function formatInstitution(institution: Institution): string {
+  return INSTITUTIONS[institution];
 }
 
 const euros = new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
