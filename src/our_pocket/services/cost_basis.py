@@ -35,6 +35,10 @@ class CostBasis:
         else:
             self._held[key] = (held - quantity, paid * (held - quantity) / held)
 
+    def holdings(self) -> dict[Hashable, tuple[Decimal, Decimal]]:
+        """Quantity and cost per key still held, a position bought at no cost included."""
+        return dict(self._held)
+
     @property
     def total(self) -> Decimal:
         return sum((paid for _, paid in self._held.values()), Decimal(0))

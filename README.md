@@ -6,7 +6,8 @@ unvalidated, and every number traces back to its file and line.
 Every bank exports its own CSV, and a quiet change to one breaks whatever was built on it.
 our-pocket reads Trade Republic and N26 exports into one Postgres ledger: an unknown format is
 refused, an odd row is flagged for review, and the result is checked against the apps' own
-balances. A local app shows cash and positions over time and the review of each batch.
+balances. A local app shows net worth over time and every batch; batches are reviewed in the
+CLI.
 
 Status: V1 done. Next: categorisation and daily prices (V2).
 
@@ -52,8 +53,7 @@ make demo        # account "TR Demo" + synthetic Trade Republic import
 uv run our-pocket batch show 1
 uv run our-pocket batch commit 1 --accept-warnings
 uv run our-pocket ledger --account "TR Demo"
-make app         # http://localhost:5173: freshness per account and every batch (React + FastAPI)
-make streamlit   # http://localhost:8501: balances over time, review and commit staged batches
+make app         # http://localhost:5173: net worth over time, freshness and every batch
 ```
 
 Real exports go in git-ignored `data/raw/`:
@@ -79,7 +79,7 @@ the tests. CI runs the same command. Details: [docs/checks.md](docs/checks.md).
 src/our_pocket/
   etl/          extract/ → registry → parse/ → load/, wired by ImportPipeline
   services/     AccountService, LedgerService: the API interfaces call
-  interfaces/   cli.py, web/ (the Streamlit app)
+  interfaces/   cli.py, api/ (FastAPI for the React app in frontend/)
   db/           schema.py: all tables
   synthetic/    seeded generators, one per export format
 migrations/     Alembic

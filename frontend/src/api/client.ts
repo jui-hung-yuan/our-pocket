@@ -5,10 +5,21 @@ type Schemas = components["schemas"];
 export type AccountFreshness = Schemas["AccountFreshnessResponse"];
 export type BatchSummary = Schemas["BatchSummaryResponse"];
 export type BatchStatus = BatchSummary["status"];
+export type MonthEnd = Schemas["MonthEndResponse"];
+export type Position = Schemas["PositionResponse"];
+export type AccountNetWorth = Schemas["AccountNetWorthResponse"];
+export type Institution = Schemas["Institution"];
+
+/** An API error with the reason the API gave, when it gave one ("detail"). */
+export class ApiError extends Error {}
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    const detail = typeof body?.detail === "string" ? body.detail : `${response.status} ${response.statusText}`;
+    throw new ApiError(detail);
+  }
   return (await response.json()) as T;
 }
 
@@ -18,4 +29,20 @@ export function fetchFreshness(): Promise<AccountFreshness[]> {
 
 export function fetchBatches(status?: BatchStatus): Promise<BatchSummary[]> {
   return getJson(status ? `/api/batches?status=${status}` : "/api/batches");
+}
+
+function scoped(path: string, accountId: number | null): string {
+  return accountId === null ? path : `${path}?account_id=${accountId}`;
+}
+
+export function fetchMonthEnds(accountId: number | null): Promise<MonthEnd[]> {
+  return getJson(scoped("/api/ledger/month-ends", accountId));
+}
+
+export function fetchPositions(accountId: number | null): Promise<Position[]> {
+  return getJson(scoped("/api/ledger/positions", accountId));
+}
+
+export function fetchNetWorthByAccount(): Promise<AccountNetWorth[]> {
+  return getJson("/api/accounts/net-worth");
 }

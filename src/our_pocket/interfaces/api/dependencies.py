@@ -11,7 +11,7 @@ from fastapi import Depends
 from sqlalchemy import Connection, Engine
 
 from our_pocket.db import get_engine
-from our_pocket.services import BatchService
+from our_pocket.services import AccountService, BatchService, LedgerService
 
 
 @cache
@@ -27,3 +27,11 @@ def get_connection() -> Iterator[Connection]:
 
 def get_batch_service(conn: Annotated[Connection, Depends(get_connection)]) -> BatchService:
     return BatchService(conn)
+
+
+def get_ledger_service(conn: Annotated[Connection, Depends(get_connection)]) -> LedgerService:
+    return LedgerService(conn)
+
+
+def get_account_service(conn: Annotated[Connection, Depends(get_connection)]) -> AccountService:
+    return AccountService(conn)

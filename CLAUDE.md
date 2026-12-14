@@ -14,6 +14,9 @@
 - Files and modules are named after the one thing they hold (`batch_store.py`, `trade_republic.py`).
 - Domain words come from [docs/glossary.md](docs/glossary.md): one word per idea, the same on screen,
   in docs and in code. A new idea gets a glossary line before it gets code.
+- Key data on ids, not on names people can edit. Turn a name into an id where a person types it
+  (CLI, snapshot files) and back where a person reads it (screens, output); services, the API
+  and React state pass ids.
 
 ## Privacy
 - Real names, amounts, counts and export file names stay in `data/raw/` and `docs/private/`,

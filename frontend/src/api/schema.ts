@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/net-worth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Net Worth By Account
+         * @description Per account, by name: cash, positions at cost and their total today.
+         */
+        get: operations["read_net_worth_by_account_api_accounts_net_worth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batches": {
         parameters: {
             query?: never;
@@ -44,6 +64,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ledger/month-ends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Month Ends
+         * @description Cash and positions at cost at each month's end through today, for every account or
+         *     one (U7).
+         */
+        get: operations["read_month_ends_api_ledger_month_ends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ledger/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Positions
+         * @description Shares held today per ISIN, at cost, largest first.
+         */
+        get: operations["read_positions_api_ledger_positions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -52,18 +113,33 @@ export interface components {
         AccountFreshnessResponse: {
             /** Account */
             account: string;
+            /** Account Id */
+            account_id: number;
             /** Data Through */
             data_through: string | null;
             /** Days Since Commit */
             days_since_commit: number | null;
-            /** Institution */
-            institution: string;
+            institution: components["schemas"]["Institution"];
             /** Is Stale */
             is_stale: boolean;
             /** Last Committed On */
             last_committed_on: string | null;
             /** Staged Count */
             staged_count: number;
+        };
+        /** AccountNetWorthResponse */
+        AccountNetWorthResponse: {
+            /** Account */
+            account: string;
+            /** Account Id */
+            account_id: number;
+            /** Cash */
+            cash: number;
+            institution: components["schemas"]["Institution"];
+            /** Positions At Cost */
+            positions_at_cost: number;
+            /** Total */
+            total: number;
         };
         /** BatchSummaryResponse */
         BatchSummaryResponse: {
@@ -100,6 +176,38 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * Institution
+         * @description An institution we have a parser for; its value is what the database stores.
+         * @enum {string}
+         */
+        Institution: "n26" | "trade_republic";
+        /** MonthEndResponse */
+        MonthEndResponse: {
+            /** Cash */
+            cash: number;
+            /** Month */
+            month: string;
+            /** Positions By Asset Class */
+            positions_by_asset_class: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+        };
+        /** PositionResponse */
+        PositionResponse: {
+            /** Asset Class */
+            asset_class: string;
+            /** Cost */
+            cost: number;
+            /** Instrument Name */
+            instrument_name: string | null;
+            /** Isin */
+            isin: string;
+            /** Quantity */
+            quantity: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -143,6 +251,26 @@ export interface operations {
             };
         };
     };
+    read_net_worth_by_account_api_accounts_net_worth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountNetWorthResponse"][];
+                };
+            };
+        };
+    };
     read_batch_history_api_batches_get: {
         parameters: {
             query?: {
@@ -161,6 +289,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchSummaryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_month_ends_api_ledger_month_ends_get: {
+        parameters: {
+            query?: {
+                account_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthEndResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_positions_api_ledger_positions_get: {
+        parameters: {
+            query?: {
+                account_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionResponse"][];
                 };
             };
             /** @description Validation Error */

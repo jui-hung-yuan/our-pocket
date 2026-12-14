@@ -28,13 +28,10 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
 ]
-ui = [
-    "streamlit>=1.67.0",
-]
 
 [tool.uv]
-# `uv sync` installs all three: the apps (make app, make streamlit) and their type checks need them.
-default-groups = ["api", "dev", "ui"]
+# `uv sync` installs both: the app (make app) and its type checks need them.
+default-groups = ["api", "dev"]
 
 [build-system]
 requires = ["hatchling"]

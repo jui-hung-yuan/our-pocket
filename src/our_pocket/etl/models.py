@@ -3,9 +3,17 @@
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import Literal
 
 Severity = Literal["error", "warning", "info"]
+
+
+class Institution(StrEnum):
+    """An institution we have a parser for; its value is what the database stores."""
+
+    N26 = "n26"
+    TRADE_REPUBLIC = "trade_republic"
 
 
 @dataclass(frozen=True)
@@ -14,7 +22,7 @@ class Account:
 
     id: int
     name: str
-    institution: str
+    institution: Institution
     household_id: int
     export_account_name: str | None = None
 

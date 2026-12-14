@@ -16,11 +16,11 @@ from decimal import Decimal, InvalidOperation
 from typing import ClassVar
 
 from our_pocket.etl.extract.csv_extractor import header_fingerprint
-from our_pocket.etl.models import ParsedRow, RawRow
+from our_pocket.etl.models import Institution, ParsedRow, RawRow
 
 
 class Parser(ABC):
-    institution: ClassVar[str]
+    institution: ClassVar[Institution]
     schema_name: ClassVar[str]
     schema_version: ClassVar[int]
     parser_version: ClassVar[str]

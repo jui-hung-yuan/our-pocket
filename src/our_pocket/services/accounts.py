@@ -1,7 +1,7 @@
 from sqlalchemy import Connection, Table, insert, select
 
 from our_pocket.db.schema import DEFAULT_HOUSEHOLD, account, household, person
-from our_pocket.etl.models import Account
+from our_pocket.etl.models import Account, Institution
 from our_pocket.etl.registry import default_registry
 
 _ACCOUNT_COLUMNS = select(
@@ -17,18 +17,28 @@ class AccountNotFound(LookupError):
     pass
 
 
+def _to_account(
+    account_id: int,
+    name: str,
+    institution: str,
+    household_id: int,
+    export_account_name: str | None,
+) -> Account:
+    return Account(account_id, name, Institution(institution), household_id, export_account_name)
+
+
 class AccountService:
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
 
     @staticmethod
-    def supported_institutions() -> tuple[str, ...]:
+    def supported_institutions() -> tuple[Institution, ...]:
         return tuple(sorted({t.institution for t in default_registry()}))
 
     def add(
         self,
         name: str,
-        institution: str,
+        institution: Institution,
         *,
         owner: str | None = None,
         household_name: str = DEFAULT_HOUSEHOLD,
@@ -63,21 +73,31 @@ class AccountService:
             )
             .returning(account.c.id)
         ).scalar_one()
-        return Account(account_id, name, institution, household_id, export_account_name)
+        return Account(
+            account_id, name, Institution(institution), household_id, export_account_name
+        )
 
     def list_accounts(self) -> list[Account]:
         return [
-            Account(*row) for row in self.conn.execute(_ACCOUNT_COLUMNS.order_by(account.c.name))
+            _to_account(*row)
+            for row in self.conn.execute(_ACCOUNT_COLUMNS.order_by(account.c.name))
         ]
 
     def get(self, name: str) -> Account:
+        """The account a person names (CLI, snapshot files); code passes ids (get_by_id)."""
         row = self.conn.execute(_ACCOUNT_COLUMNS.where(account.c.name == name)).one_or_none()
         if row is None:
             raise AccountNotFound(f"no account named {name!r}")
-        return Account(*row)
+        return _to_account(*row)
+
+    def get_by_id(self, account_id: int) -> Account:
+        row = self.conn.execute(_ACCOUNT_COLUMNS.where(account.c.id == account_id)).one_or_none()
+        if row is None:
+            raise AccountNotFound(f"no account with id {account_id}")
+        return _to_account(*row)
 
     @staticmethod
-    def _check_export_name(institution: str, export_account_name: str | None) -> str | None:
+    def _check_export_name(institution: Institution, export_account_name: str | None) -> str | None:
         """Formats whose rows name their account (N26) need that name, so imports can check
         it; others can't use one."""
         named = {t.institution for t in default_registry() if t.account_column is not None}

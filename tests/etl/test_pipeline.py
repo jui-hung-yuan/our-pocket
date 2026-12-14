@@ -59,14 +59,14 @@ def test_happy_path_reaches_the_ledger_with_ground_truth_holdings(conn, tr_accou
     assert BatchStore(conn).report(batch_id).status == "committed"
 
     ledger = LedgerService(conn)
-    assert ledger.positions(tr_account.name) == synthetic.positions
-    totals = ledger.totals_by_type(tr_account.name)
+    assert ledger.positions(tr_account.id) == synthetic.positions
+    totals = ledger.totals_by_type(tr_account.id)
     assert sum(n for n, _ in totals.values()) == len(synthetic.rows)
     perks = [Decimal(r["amount"]) for r in synthetic.rows if r["type"] == "STOCKPERK"]
     assert totals["bonus"] == (len(perks), sum(perks))  # STOCKPERK is cash (D-035)
 
     tax_column = [Decimal(r["tax"]) for r in synthetic.rows if r["tax"]]
-    taxes = ledger.taxes(tr_account.name)
+    taxes = ledger.taxes(tr_account.id)
     assert sum(tax for _, tax in taxes.values()) == sum(tax_column)
     assert taxes["tax_adjustment"][1] > 0  # refunds
     assert totals["tax_adjustment"][1] == taxes["tax_adjustment"][1]

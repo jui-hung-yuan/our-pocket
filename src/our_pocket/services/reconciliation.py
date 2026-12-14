@@ -131,11 +131,11 @@ class ReconciliationService:
 
     def reconcile(self, snapshot: AppSnapshot) -> Reconciliation:
         """Compare entries booked on or before `snapshot.as_of` with the app's numbers."""
-        name = self.accounts.get(snapshot.account).name
-        cash = CashCheck(self.ledger.cash_balance(name, snapshot.as_of), snapshot.cash)
+        account_id = self.accounts.get(snapshot.account).id
+        cash = CashCheck(self.ledger.cash_balance(account_id, snapshot.as_of), snapshot.cash)
         if snapshot.positions is None:
             return Reconciliation(snapshot, cash, [])
-        held = self.ledger.positions(name, snapshot.as_of)
+        held = self.ledger.positions(account_id, snapshot.as_of)
         positions = [
             PositionCheck(isin, held.get(isin, Decimal(0)), snapshot.positions.get(isin))
             for isin in sorted(held.keys() | snapshot.positions.keys())

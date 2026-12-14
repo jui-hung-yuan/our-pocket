@@ -1,4 +1,4 @@
-.PHONY: check lint typecheck guard boundaries migrations test frontend api-types fmt hooks db migrate reset-db synthetic demo app streamlit
+.PHONY: check lint typecheck guard boundaries migrations test frontend api-types fmt hooks db migrate reset-db synthetic demo app
 
 # Where `make migrations` and pytest run. Both drop and recreate tables here,
 # so this must never point at the database holding your real data.
@@ -70,9 +70,6 @@ app: frontend/node_modules  ## the React app on http://localhost:5173, its API o
 	uv run uvicorn our_pocket.interfaces.api.app:create_app --factory --port 8000 --reload & \
 	(cd frontend && npm run dev) & \
 	wait
-
-streamlit:  ## the Streamlit app on http://localhost:8501: balances and review, until they move to React
-	uv run streamlit run src/our_pocket/interfaces/web/app.py
 
 synthetic:  ## regenerate every committed file under data/synthetic/
 	uv run our-pocket synth fixtures
