@@ -8,7 +8,7 @@ from our_pocket.db.schema import ledger_entry
 from our_pocket.etl.load import BatchStore
 from our_pocket.etl.pipeline import ImportPipeline
 from our_pocket.services import AccountService
-from our_pocket.services.categorisation import CategoryService
+from our_pocket.services.categories import CategoryService
 from our_pocket.services.categorisation.models import ConfirmedEntry, Entry
 from our_pocket.synthetic import n26 as synth_n26
 

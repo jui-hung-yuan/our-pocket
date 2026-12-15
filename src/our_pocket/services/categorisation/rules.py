@@ -5,7 +5,7 @@ from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from our_pocket.db.schema import DEFAULT_HOUSEHOLD, category_rule
-from our_pocket.services.categorisation.categories import CategoryService
+from our_pocket.services.categories import CategoryService
 from our_pocket.services.categorisation.confirmations import ConfirmationService
 from our_pocket.services.categorisation.models import Rule
 from our_pocket.services.categorisation.rule_proposals import RuleProposal, propose_rules

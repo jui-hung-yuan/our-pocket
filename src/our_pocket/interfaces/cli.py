@@ -40,14 +40,16 @@ from our_pocket.services import (
     Reconciliation,
     ReconciliationService,
 )
-from our_pocket.services.categorisation import (
+from our_pocket.services.categories import (
     CategoryService,
+    HouseholdNotFound,
+    SubcategoryNotFound,
+)
+from our_pocket.services.categorisation import (
     ConfirmationRefused,
     ConfirmationRow,
     ConfirmationService,
-    HouseholdNotFound,
     RuleService,
-    SubcategoryNotFound,
     SuggestionService,
 )
 from our_pocket.services.categorisation.rule_proposals import RuleProposal

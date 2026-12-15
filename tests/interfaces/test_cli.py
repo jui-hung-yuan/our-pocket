@@ -15,7 +15,8 @@ from sqlalchemy import select
 
 from our_pocket.db.schema import account, person
 from our_pocket.interfaces import cli
-from our_pocket.services.categorisation import CategoryService, ConfirmationService
+from our_pocket.services.categories import CategoryService
+from our_pocket.services.categorisation import ConfirmationService
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr
 

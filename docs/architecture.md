@@ -19,6 +19,7 @@ flowchart TB
         BAT["BatchService<br/>read-only, freshness and batch history"]
         LED["LedgerService<br/>read-only, month ends and positions at cost"]
         REC["ReconciliationService<br/>ledger vs app snapshot"]
+        CATL["categories/<br/>the category list"]
         CAT["categorisation/<br/>confirmations, rules, suggestions<br/>pure baseline beside them"]
     end
 
@@ -43,7 +44,9 @@ flowchart TB
     CLI --> ACC
     CLI --> LED
     CLI --> REC
+    CLI --> CATL
     CLI --> CAT
+    CAT --> CATL
     API --> BAT
     API --> LED
     API --> ACC
@@ -55,6 +58,7 @@ flowchart TB
     BAT --> SCHEMA
     LED --> SCHEMA
     CAT --> SCHEMA
+    CATL --> SCHEMA
     LD --> SCHEMA
     SCHEMA --- PG
 ```
@@ -322,7 +326,8 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` and `month_ends()` for the Net worth screen (cash and positions at cost per asset class), `positions_at_cost()`, `net_worth_by_account()` |
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
-| `services/categorisation/` | Categories, confirmations, rules and suggestions (D-049–D-051). Its `models.py` holds the records passed between its modules, as `etl/models.py` does for the ETL steps; how they're stored is in `db/schema.py`. Pure: `entry_words.py` `words()`, `counterparty_memory.py`, `rule_proposals.py` `propose_rules()`, `baseline.py` `suggest()`. Over the database: `categories.py`, `confirmations.py`, `rules.py`, `suggestions.py` |
+| `services/categories/` | `CategoryService`: the category list (D-041), seeded from the starter list; the tree with ids, and a typed subcategory name turned into its id (D-052) |
+| `services/categorisation/` | Confirmations, rules and suggestions (D-049–D-051). Its `models.py` holds the records passed between its modules, as `etl/models.py` does for the ETL steps; how they're stored is in `db/schema.py`. Pure: `entry_words.py` `words()`, `counterparty_memory.py`, `rule_proposals.py` `propose_rules()`, `baseline.py` `suggest()`. Over the database: `confirmations.py`, `rules.py`, `suggestions.py` |
 | `interfaces/cli.py` | `our-pocket` command line |
 | `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `dependencies.py` services on one connection per request (the only module importing SQLAlchemy), `responses.py` what it sends, `routes/` one router per resource |
 | `frontend/` | React app (`make app`, D-042): one folder per screen in `src/pages/`, API types generated into `src/api/schema.ts` |

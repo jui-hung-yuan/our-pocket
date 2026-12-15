@@ -2,7 +2,7 @@
 
 import pytest
 
-from our_pocket.services.categorisation import (
+from our_pocket.services.categories import (
     STARTER_LIST,
     CategoryService,
     HouseholdNotFound,
