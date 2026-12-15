@@ -65,7 +65,7 @@ class ConfirmationService:
             )
         ).one()
         in_entry = words(name, description)
-        return [proposal for proposal in self.proposals() if proposal.word in in_entry]
+        return [proposal for proposal in self._rule_proposals() if proposal.word in in_entry]
 
     def confirm_many(self, rows: Sequence[ConfirmationRow], *, blind: bool) -> int:
         """Confirm every row, or none: any unknown entry or subcategory refuses them all."""
@@ -149,8 +149,7 @@ class ConfirmationService:
         )
         return [UnconfirmedEntry(*row) for row in self.conn.execute(stmt.order_by(*_OLDEST_FIRST))]
 
-    def proposals(self) -> list[RuleProposal]:
-        """Rule proposals from every confirmed entry, leaving out words already accepted or
-        rejected."""
+    def _rule_proposals(self) -> list[RuleProposal]:
+        """As RuleService.proposals(), which imports this module, so this one stays private."""
         decided = set(self.conn.execute(select(category_rule.c.word)).scalars())
         return propose_rules(self.confirmed(), decided)

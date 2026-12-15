@@ -1,14 +1,14 @@
 """Rules a member accepts or rejects from the app's proposals (D-049). A rejected word is
 kept so it isn't proposed again; removing a rule forgets the word."""
 
-from sqlalchemy import Connection, delete, func
+from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from our_pocket.db.schema import DEFAULT_HOUSEHOLD, category_rule
 from our_pocket.services.categorisation.categories import CategoryService
 from our_pocket.services.categorisation.confirmations import ConfirmationService
 from our_pocket.services.categorisation.models import Rule
-from our_pocket.services.categorisation.rule_proposals import RuleProposal
+from our_pocket.services.categorisation.rule_proposals import RuleProposal, propose_rules
 from our_pocket.services.categorisation.suggestions import SuggestionService, accepted_rules
 
 
@@ -28,7 +28,8 @@ class RuleService:
         """Current rule proposals from every confirmed entry, most supporting entries first.
         Words already accepted or rejected are left out. Worked out on each call, never
         stored."""
-        return ConfirmationService(self.conn).proposals()
+        decided = set(self.conn.execute(select(category_rule.c.word)).scalars())
+        return propose_rules(ConfirmationService(self.conn).confirmed(), decided)
 
     def accept(self, word: str, subcategory_id: int) -> int:
         """Accept word → subcategory; returns how many unconfirmed entries it now suggests
