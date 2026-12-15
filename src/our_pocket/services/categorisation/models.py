@@ -22,10 +22,10 @@ class Entry:
 
 @dataclass(frozen=True)
 class ConfirmedEntry(Entry):
-    """An entry with the subcategory a member confirmed, by name. Blind: confirmed with no
-    suggestion on screen, so the benchmark can trust it (D-050)."""
+    """An entry with the subcategory a member confirmed. Blind: confirmed with no suggestion
+    on screen, so the benchmark can trust it (D-050)."""
 
-    subcategory: str
+    subcategory_id: int
     blind: bool
 
 
@@ -33,7 +33,7 @@ class ConfirmedEntry(Entry):
 class Suggestion:
     """A subcategory offered for an unconfirmed entry, and why (`reason`, for the screen)."""
 
-    subcategory: str
+    subcategory_id: int
     source: Source
     confidence: Confidence
     reason: str
@@ -45,5 +45,5 @@ class Rule:
     subcategory, which settles disagreeing rules."""
 
     word: str
-    subcategory: str
+    subcategory_id: int
     supporting: int

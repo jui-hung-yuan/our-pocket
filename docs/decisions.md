@@ -640,7 +640,8 @@ accuracy.
 
 **Chose:** services, the API (`?account_id=`) and React state pass account ids; names are turned
 into ids only where a person types them (CLI, snapshot files). `Institution` is a `StrEnum`
-the parsers declare, typed through the API into the frontend.
+the parsers declare, typed through the API into the frontend. Subcategories follow the same rule:
+the categorisation services take and return `subcategory_id`.
 **Over:** account names as keys (the account name is editable in principle); institution as free
 text checked at runtime; a Postgres enum type (adding a value needs a migration).
 **Why:** a rename must not lose an account's history or a client's filter. The enum makes a typo

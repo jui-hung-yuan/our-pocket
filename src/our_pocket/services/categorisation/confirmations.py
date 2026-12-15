@@ -11,7 +11,6 @@ from sqlalchemy.dialects.postgresql import insert
 
 from our_pocket.db.schema import account, category_rule, confirmation, ledger_entry, subcategory
 from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
-from our_pocket.services.categorisation.categories import CategoryService, SubcategoryNotFound
 from our_pocket.services.categorisation.entry_words import words
 from our_pocket.services.categorisation.models import ConfirmedEntry, Entry
 from our_pocket.services.categorisation.rule_proposals import RuleProposal, propose_rules
@@ -37,7 +36,7 @@ class UnconfirmedEntry(Entry):
 @dataclass(frozen=True)
 class ConfirmationRow:
     entry_id: int
-    subcategory: str
+    subcategory_id: int
 
 
 class ConfirmationRefused(ValueError):
@@ -51,12 +50,11 @@ class ConfirmationRefused(ValueError):
 class ConfirmationService:
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
-        self.categories = CategoryService(conn)
 
-    def confirm(self, entry_id: int, subcategory_name: str, *, blind: bool) -> list[RuleProposal]:
+    def confirm(self, entry_id: int, subcategory_id: int, *, blind: bool) -> list[RuleProposal]:
         """Confirm one entry, replacing an earlier confirmation. Returns the rule proposals
         whose word is in this entry, so the screen can offer them on it (U24)."""
-        self.confirm_many([ConfirmationRow(entry_id, subcategory_name)], blind=blind)
+        self.confirm_many([ConfirmationRow(entry_id, subcategory_id)], blind=blind)
         name, description = self.conn.execute(
             select(ledger_entry.c.counterparty_name, ledger_entry.c.description).where(
                 ledger_entry.c.id == entry_id
@@ -72,25 +70,25 @@ class ConfirmationService:
                 select(ledger_entry.c.id).where(ledger_entry.c.id.in_({r.entry_id for r in rows}))
             ).scalars()
         )
-        subcategory_ids: dict[str, int] = {}
+        known_subcategories = set(
+            self.conn.execute(
+                select(subcategory.c.id).where(
+                    subcategory.c.id.in_({r.subcategory_id for r in rows})
+                )
+            ).scalars()
+        )
         problems = []
         for row in rows:
             if row.entry_id not in known_entries:
                 problems.append(f"entry {row.entry_id}: no such entry")
-                continue
-            if row.subcategory not in subcategory_ids:
-                try:
-                    subcategory_ids[row.subcategory] = self.categories.subcategory_id(
-                        row.subcategory
-                    )
-                except SubcategoryNotFound:
-                    problems.append(f"entry {row.entry_id}: no subcategory {row.subcategory!r}")
+            elif row.subcategory_id not in known_subcategories:
+                problems.append(f"entry {row.entry_id}: no subcategory {row.subcategory_id}")
         if problems:
             raise ConfirmationRefused(problems)
         for row in rows:
             statement = insert(confirmation).values(
                 ledger_entry_id=row.entry_id,
-                subcategory_id=subcategory_ids[row.subcategory],
+                subcategory_id=row.subcategory_id,
                 blind=blind,
             )
             self.conn.execute(
@@ -116,11 +114,9 @@ class ConfirmationService:
         if blind is not None:
             conditions.append(confirmation.c.blind.is_(blind))
         stmt = (
-            select(*_ENTRY_COLUMNS, subcategory.c.name, confirmation.c.blind)
+            select(*_ENTRY_COLUMNS, confirmation.c.subcategory_id, confirmation.c.blind)
             .select_from(
-                ledger_entry.join(
-                    confirmation, confirmation.c.ledger_entry_id == ledger_entry.c.id
-                ).join(subcategory, subcategory.c.id == confirmation.c.subcategory_id)
+                ledger_entry.join(confirmation, confirmation.c.ledger_entry_id == ledger_entry.c.id)
             )
             .where(*conditions)
         )

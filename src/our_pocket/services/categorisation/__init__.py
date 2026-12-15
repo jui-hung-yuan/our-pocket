@@ -9,6 +9,7 @@ from our_pocket.services.categorisation.categories import (
     CategoryNode,
     CategoryService,
     HouseholdNotFound,
+    SubcategoryNode,
     SubcategoryNotFound,
 )
 from our_pocket.services.categorisation.confirmations import (
@@ -30,6 +31,7 @@ __all__ = [
     "HouseholdNotFound",
     "RuleNotProposed",
     "RuleService",
+    "SubcategoryNode",
     "SubcategoryNotFound",
     "SuggestionService",
     "UnconfirmedEntry",

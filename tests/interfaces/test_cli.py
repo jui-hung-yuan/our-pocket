@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from our_pocket.db.schema import account, person
 from our_pocket.interfaces import cli
-from our_pocket.services.categorisation import ConfirmationService
+from our_pocket.services.categorisation import CategoryService, ConfirmationService
 from our_pocket.synthetic import n26 as synth_n26
 from our_pocket.synthetic import trade_republic as synth_tr
 
@@ -271,8 +271,10 @@ def _fill(path: Path, subcategories: dict[str, str]) -> list[str]:
 
 
 def _confirmations(conn) -> dict[str, tuple[str, bool]]:
+    names = CategoryService(conn).subcategory_names()
     return {
-        str(c.entry_id): (c.subcategory, c.blind) for c in ConfirmationService(conn).confirmed()
+        str(c.entry_id): (names[c.subcategory_id], c.blind)
+        for c in ConfirmationService(conn).confirmed()
     }
 
 

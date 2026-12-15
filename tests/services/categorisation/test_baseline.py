@@ -5,13 +5,29 @@ from our_pocket.services.categorisation.baseline import suggest
 from our_pocket.services.categorisation.counterparty_memory import CounterpartyMemory
 from our_pocket.services.categorisation.models import Rule
 
+# Subcategory ids: the suggesters only compare them.
+GROCERIES = 1
+DELIVERY = 2
+INTERNET = 4
+RENT = 5
+BUY = 7
+DIVIDENDS = 8
+OWN_ACCOUNTS = 9
+
+BY_TYPE = {"buy": BUY, "dividend": DIVIDENDS, "space_transfer_out": OWN_ACCOUNTS}
+
 NO_MEMORY = CounterpartyMemory.learn([])
-FRISCHMARKT_RULE = Rule("frischmarkt", "Groceries", 9)
+FRISCHMARKT_RULE = Rule("frischmarkt", GROCERIES, 9)
 
 
 def test_entry_type_wins_over_everything(entry):
-    suggestion = suggest(entry("Frischmarkt", entry_type="buy"), [FRISCHMARKT_RULE], NO_MEMORY)
-    assert suggestion.subcategory == "Buy"
+    suggestion = suggest(
+        entry("Frischmarkt", entry_type="buy"),
+        [FRISCHMARKT_RULE],
+        NO_MEMORY,
+        type_subcategories=BY_TYPE,
+    )
+    assert suggestion.subcategory_id == BUY
     assert (suggestion.source, suggestion.confidence, suggestion.reason) == (
         "type",
         "high",
@@ -20,17 +36,25 @@ def test_entry_type_wins_over_everything(entry):
 
 
 def test_dividends_and_space_transfers_follow_their_type(entry):
-    assert suggest(entry(None, entry_type="dividend"), [], NO_MEMORY).subcategory == "Dividends"
-    assert (
-        suggest(entry("Savings", entry_type="space_transfer_out"), [], NO_MEMORY).subcategory
-        == "Between own accounts / spaces"
-    )
+    def by_type(entry_type: str) -> int:
+        return suggest(
+            entry(None, entry_type=entry_type), [], NO_MEMORY, type_subcategories=BY_TYPE
+        ).subcategory_id
+
+    assert by_type("dividend") == DIVIDENDS
+    assert by_type("space_transfer_out") == OWN_ACCOUNTS
+
+
+def test_type_without_a_subcategory_falls_through_to_rules(entry):
+    """A starter-list subcategory renamed or not seeded: the type no longer answers."""
+    suggestion = suggest(entry("Frischmarkt", entry_type="buy"), [FRISCHMARKT_RULE], NO_MEMORY)
+    assert suggestion.source == "rule"
 
 
 def test_rule_wins_over_memory(entry, confirmed):
-    memory = CounterpartyMemory.learn([confirmed("Frischmarkt", "Delivery")] * 3)
+    memory = CounterpartyMemory.learn([confirmed("Frischmarkt", DELIVERY)] * 3)
     suggestion = suggest(entry("Frischmarkt"), [FRISCHMARKT_RULE], memory)
-    assert suggestion.subcategory == "Groceries"
+    assert suggestion.subcategory_id == GROCERIES
     assert (suggestion.source, suggestion.confidence, suggestion.reason) == (
         "rule",
         "high",
@@ -39,33 +63,33 @@ def test_rule_wins_over_memory(entry, confirmed):
 
 
 def test_disagreeing_rules_give_middle_with_better_backed_rule(entry):
-    rules = [Rule("frischmarkt", "Groceries", 30), Rule("lieferung", "Delivery", 6)]
+    rules = [Rule("frischmarkt", GROCERIES, 30), Rule("lieferung", DELIVERY, 6)]
     suggestion = suggest(entry("Frischmarkt", "Lieferung 12"), rules, NO_MEMORY)
-    assert (suggestion.subcategory, suggestion.confidence) == ("Groceries", "middle")
+    assert (suggestion.subcategory_id, suggestion.confidence) == (GROCERIES, "middle")
 
 
 def test_agreeing_rules_stay_high(entry):
-    rules = [Rule("frischmarkt", "Groceries", 30), Rule("filiale", "Groceries", 6)]
+    rules = [Rule("frischmarkt", GROCERIES, 30), Rule("filiale", GROCERIES, 6)]
     suggestion = suggest(entry("Frischmarkt Filiale 12"), rules, NO_MEMORY)
     assert (suggestion.confidence, suggestion.reason) == ("high", "rule: frischmarkt")
 
 
 def test_rule_matches_payment_reference_without_counterparty(entry):
-    rules = [Rule("vodafone", "Internet & phone", 5)]
+    rules = [Rule("vodafone", INTERNET, 5)]
     suggestion = suggest(entry(None, "1043 Vodafone GmbH"), rules, NO_MEMORY)
-    assert (suggestion.subcategory, suggestion.source) == ("Internet & phone", "rule")
+    assert (suggestion.subcategory_id, suggestion.source) == (INTERNET, "rule")
 
 
 def test_rule_matches_whole_words_only(entry):
-    rules = [Rule("bio", "Groceries", 5)]
+    rules = [Rule("bio", GROCERIES, 5)]
     assert suggest(entry("Biomarkt"), rules, NO_MEMORY) is None
 
 
 def test_memory_answers_when_no_rule_matches(entry, confirmed):
-    memory = CounterpartyMemory.learn([confirmed("Stadtwerke Nord", "Rent")])
+    memory = CounterpartyMemory.learn([confirmed("Stadtwerke Nord", RENT)])
     suggestion = suggest(entry("Stadtwerke Nord"), [FRISCHMARKT_RULE], memory)
-    assert (suggestion.subcategory, suggestion.source, suggestion.confidence) == (
-        "Rent",
+    assert (suggestion.subcategory_id, suggestion.source, suggestion.confidence) == (
+        RENT,
         "memory",
         "middle",
     )
@@ -73,7 +97,7 @@ def test_memory_answers_when_no_rule_matches(entry, confirmed):
 
 def test_low_memory_is_no_suggestion(entry, confirmed):
     memory = CounterpartyMemory.learn(
-        [confirmed("PayPal Europe", "Groceries"), confirmed("PayPal Europe", "Delivery")]
+        [confirmed("PayPal Europe", GROCERIES), confirmed("PayPal Europe", DELIVERY)]
     )
     assert suggest(entry("PayPal Europe"), [], memory) is None
 

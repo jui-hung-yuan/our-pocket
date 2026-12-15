@@ -22,10 +22,10 @@ def _key(counterparty_name: str | None) -> str:
 
 @dataclass
 class _Counts:
-    subcategories: Counter[str] = field(default_factory=Counter)
-    last_booked: dict[str, date] = field(default_factory=dict)
+    subcategories: Counter[int] = field(default_factory=Counter)
+    last_booked: dict[int, date] = field(default_factory=dict)
 
-    def most_frequent(self) -> tuple[str, int]:
+    def most_frequent(self) -> tuple[int, int]:
         """The most confirmed subcategory; a tie goes to the most recently booked."""
         return max(
             self.subcategories.items(),
@@ -45,10 +45,10 @@ class CounterpartyMemory:
             if not key:
                 continue
             seen = counts.setdefault(key, _Counts())
-            seen.subcategories[entry.subcategory] += 1
-            previous = seen.last_booked.get(entry.subcategory)
+            seen.subcategories[entry.subcategory_id] += 1
+            previous = seen.last_booked.get(entry.subcategory_id)
             if previous is None or entry.booking_date > previous:
-                seen.last_booked[entry.subcategory] = entry.booking_date
+                seen.last_booked[entry.subcategory_id] = entry.booking_date
         return cls(counts)
 
     def suggest(self, counterparty_name: str | None) -> Suggestion | None:
@@ -56,14 +56,14 @@ class CounterpartyMemory:
         seen = self._counts.get(_key(counterparty_name))
         if seen is None:
             return None
-        subcategory, times = seen.most_frequent()
+        subcategory_id, times = seen.most_frequent()
         total = seen.subcategories.total()
         if total == 1:
-            return Suggestion(subcategory, "memory", "middle", "memory: confirmed once")
+            return Suggestion(subcategory_id, "memory", "middle", "memory: confirmed once")
         reason = f"memory: {times} of {total}"
         if Fraction(times, total) >= HIGH_SHARE:
-            return Suggestion(subcategory, "memory", "high", reason)
-        return Suggestion(subcategory, "memory", "low", reason)
+            return Suggestion(subcategory_id, "memory", "high", reason)
+        return Suggestion(subcategory_id, "memory", "low", reason)
 
     def is_intermediary(self, counterparty_name: str | None) -> bool:
         """Stands for many merchants (PayPal): confirmed 2+ times, and memory is low."""

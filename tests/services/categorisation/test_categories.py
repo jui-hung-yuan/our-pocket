@@ -22,7 +22,11 @@ def test_starter_list_is_seeded_in_order(conn, tr_account):
     tree = CategoryService(conn).tree()
     assert added == len(STARTER_LIST) + sum(len(s) for _, s in STARTER_LIST)
     assert [node.name for node in tree] == [name for name, _ in STARTER_LIST]
-    assert tree[1].subcategories == ("Groceries", "Restaurants & cafés", "Delivery")
+    assert [s.name for s in tree[1].subcategories] == [
+        "Groceries",
+        "Restaurants & cafés",
+        "Delivery",
+    ]
 
 
 @pytest.mark.db
@@ -38,6 +42,17 @@ def test_subcategory_is_found_by_name(conn, tr_account):
     categories = CategoryService(conn)
     categories.add_starter_list()
     assert categories.subcategory_id("Groceries") != categories.subcategory_id("Delivery")
+
+
+@pytest.mark.db
+def test_tree_carries_the_ids_the_services_take(conn, tr_account):
+    """The Review screen picks from the tree and sends the id back (D-052)."""
+    categories = CategoryService(conn)
+    categories.add_starter_list()
+    [groceries] = [
+        s for node in categories.tree() for s in node.subcategories if s.name == "Groceries"
+    ]
+    assert groceries.subcategory_id == categories.subcategory_id("Groceries")
 
 
 @pytest.mark.db

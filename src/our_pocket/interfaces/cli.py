@@ -222,13 +222,13 @@ def _month(value: str) -> tuple[int, int]:
     return year, month
 
 
-def _print_proposals(proposals: list[RuleProposal]) -> None:
+def _print_proposals(proposals: list[RuleProposal], names: dict[int, str]) -> None:
     if not proposals:
         return
     print("rule proposals (accept with `rules accept WORD SUBCATEGORY`):")
     for proposal in proposals:
         print(
-            f"  {proposal.word} → {proposal.subcategory}"
+            f"  {proposal.word} → {names[proposal.subcategory_id]}"
             f"  ({proposal.supporting} of {proposal.containing})"
         )
 
@@ -242,11 +242,11 @@ def cmd_categories_seed(args: argparse.Namespace) -> None:
 def cmd_categories_show(args: argparse.Namespace) -> None:
     with get_engine().connect() as conn:
         tree = CategoryService(conn).tree(args.household)
-        counts = Counter(c.subcategory for c in ConfirmationService(conn).confirmed())
+        counts = Counter(c.subcategory_id for c in ConfirmationService(conn).confirmed())
     for node in tree:
         print(node.name)
-        for name in node.subcategories:
-            print(f"  {name:<34}{counts[name]:>6}")
+        for child in node.subcategories:
+            print(f"  {child.name:<34}{counts[child.subcategory_id]:>6}")
 
 
 def cmd_confirm_export(args: argparse.Namespace) -> None:
@@ -266,6 +266,7 @@ def cmd_confirm_export(args: argparse.Namespace) -> None:
             if args.with_suggestions
             else {}
         )
+        names = CategoryService(conn).subcategory_names() if args.with_suggestions else {}
     header = [*EXPORT_COLUMNS, "suggestion"] if args.with_suggestions else list(EXPORT_COLUMNS)
     # A half-filled file is a member's work; don't lose it to a second export.
     if Path(args.file).exists() and not args.force:
@@ -288,7 +289,8 @@ def cmd_confirm_export(args: argparse.Namespace) -> None:
                 row.append(
                     ""
                     if suggestion is None
-                    else f"{suggestion.subcategory} · {suggestion.source} · {suggestion.confidence}"
+                    else f"{names[suggestion.subcategory_id]} · {suggestion.source}"
+                    f" · {suggestion.confidence}"
                 )
             writer.writerow(row)
     blind = "" if args.with_suggestions else ", blind"
@@ -305,6 +307,8 @@ def cmd_confirm_import(args: argparse.Namespace) -> None:
                 "as `confirm export` writes them)"
             )
         blind = "suggestion" not in columns
+        with get_engine().connect() as conn:
+            ids = {name: i for i, name in CategoryService(conn).subcategory_names().items()}
         rows = []
         problems = []
         for row in reader:
@@ -315,7 +319,10 @@ def cmd_confirm_import(args: argparse.Namespace) -> None:
             if not entry_id.isdigit():
                 problems.append(f"line {reader.line_num}: entry_id {entry_id!r} is not a number")
                 continue
-            rows.append(ConfirmationRow(int(entry_id), subcategory_name))
+            if subcategory_name not in ids:
+                problems.append(f"entry {entry_id}: no subcategory {subcategory_name!r}")
+                continue
+            rows.append(ConfirmationRow(int(entry_id), ids[subcategory_name]))
     try:
         if problems:
             raise ConfirmationRefused(problems)
@@ -328,20 +335,22 @@ def cmd_confirm_import(args: argparse.Namespace) -> None:
         sys.exit(1)
     print(f"{confirmed} entries confirmed, {'blind' if blind else 'not blind'}")
     with get_engine().connect() as conn:
-        _print_proposals(RuleService(conn).proposals())
+        _print_proposals(RuleService(conn).proposals(), {v: k for k, v in ids.items()})
 
 
 def cmd_rules_proposals(args: argparse.Namespace) -> None:
     with get_engine().connect() as conn:
         proposals = RuleService(conn).proposals()
-    _print_proposals(proposals)
+        names = CategoryService(conn).subcategory_names()
+    _print_proposals(proposals, names)
     if not proposals:
         print("no rule proposals")
 
 
 def cmd_rules_accept(args: argparse.Namespace) -> None:
     with get_engine().begin() as conn:
-        suggested = RuleService(conn).accept(args.word, args.subcategory)
+        subcategory_id = CategoryService(conn).subcategory_id(args.subcategory)
+        suggested = RuleService(conn).accept(args.word, subcategory_id)
     print(
         f"rule {args.word.lower()} → {args.subcategory}: "
         f"{suggested} unconfirmed entries now suggested as {args.subcategory}"
@@ -363,8 +372,9 @@ def cmd_rules_remove(args: argparse.Namespace) -> None:
 def cmd_rules_list(args: argparse.Namespace) -> None:
     with get_engine().connect() as conn:
         rules = RuleService(conn).accepted()
+        names = CategoryService(conn).subcategory_names()
     for rule in rules:
-        print(f"{rule.word} → {rule.subcategory}  ({rule.supporting} confirmed)")
+        print(f"{rule.word} → {names[rule.subcategory_id]}  ({rule.supporting} confirmed)")
     if not rules:
         print("no rules")
 

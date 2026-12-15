@@ -25,27 +25,28 @@ class RuleService:
     def proposals(self) -> list[RuleProposal]:
         return ConfirmationService(self.conn).proposals()
 
-    def accept(self, word: str, subcategory_name: str) -> int:
+    def accept(self, word: str, subcategory_id: int) -> int:
         """Accept word → subcategory; returns how many unconfirmed entries it now suggests
         that subcategory for."""
         word = word.lower()
-        subcategory_id = self.categories.subcategory_id(subcategory_name, self.household_name)
         if not any(
-            proposal.word == word and proposal.subcategory == subcategory_name
+            proposal.word == word and proposal.subcategory_id == subcategory_id
             for proposal in self.proposals()
         ):
             raise RuleNotProposed(
-                f"{word!r} is not a rule proposal for {subcategory_name}; see `rules proposals`"
+                f"{word!r} is not a rule proposal for that subcategory; see `rules proposals`"
             )
         self._decide(word, subcategory_id)
         unconfirmed = ConfirmationService(self.conn).unconfirmed()
-        suggestions = SuggestionService(self.conn).suggestions([e.entry_id for e in unconfirmed])
+        suggestions = SuggestionService(self.conn, self.household_name).suggestions(
+            [e.entry_id for e in unconfirmed]
+        )
         return sum(
             1
             for suggestion in suggestions.values()
             if suggestion is not None
             and suggestion.source == "rule"
-            and suggestion.subcategory == subcategory_name
+            and suggestion.subcategory_id == subcategory_id
             and suggestion.reason == f"rule: {word}"
         )
 

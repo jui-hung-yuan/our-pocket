@@ -58,7 +58,7 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | Term | Means | In code |
 |---|---|---|
 | category | A group of subcategories (Food, Housing…), from a list we manage. Follows from the subcategory; never set on an entry | `category`, `CategoryService` |
-| subcategory | What an entry is set to (Food › Groceries). Names are unique, so a subcategory is found by name alone. No subcategory: uncategorised | `subcategory` |
+| subcategory | What an entry is set to (Food › Groceries). Names are unique in a household; a typed name becomes its id at the edge (D-052). No subcategory: uncategorised | `subcategory` |
 | confirm | A member sets an entry's subcategory, e.g. "Frischmarkt, 12 Nov" → Groceries. Not "label" | `ConfirmationService.confirm`, `confirmation` |
 | blind | A confirmation made with no suggestion on screen, e.g. a row in a CSV exported without suggestions | `confirmation.blind` |
 | gold set | The blind confirmations: the answers the benchmark scores against | `ConfirmationService.confirmed(blind=True)` |

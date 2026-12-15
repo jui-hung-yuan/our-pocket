@@ -5,8 +5,14 @@ from collections.abc import Collection
 
 from sqlalchemy import Connection, select
 
-from our_pocket.db.schema import category_rule, ledger_entry, subcategory
-from our_pocket.services.categorisation.baseline import suggest
+from our_pocket.db.schema import (
+    DEFAULT_HOUSEHOLD,
+    category_rule,
+    household,
+    ledger_entry,
+    subcategory,
+)
+from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES, suggest
 from our_pocket.services.categorisation.confirmations import ConfirmationService
 from our_pocket.services.categorisation.counterparty_memory import CounterpartyMemory
 from our_pocket.services.categorisation.entry_words import words
@@ -14,8 +20,9 @@ from our_pocket.services.categorisation.models import ConfirmedEntry, Entry, Rul
 
 
 class SuggestionService:
-    def __init__(self, conn: Connection) -> None:
+    def __init__(self, conn: Connection, household_name: str = DEFAULT_HOUSEHOLD) -> None:
         self.conn = conn
+        self.household_name = household_name
 
     def suggestions(self, entry_ids: Collection[int]) -> dict[int, Suggestion | None]:
         """The baseline's suggestion for each entry; None for a confirmed entry or when
@@ -23,6 +30,7 @@ class SuggestionService:
         confirmed = ConfirmationService(self.conn).confirmed()
         memory = CounterpartyMemory.learn(confirmed)
         rules = accepted_rules(self.conn, confirmed)
+        type_subcategories = self.type_subcategories()
         confirmed_ids = {entry.entry_id for entry in confirmed}
         rows = self.conn.execute(
             select(
@@ -36,8 +44,24 @@ class SuggestionService:
         return {
             entry.entry_id: None
             if entry.entry_id in confirmed_ids
-            else suggest(entry, rules, memory)
+            else suggest(entry, rules, memory, type_subcategories=type_subcategories)
             for entry in (Entry(*row) for row in rows)
+        }
+
+    def type_subcategories(self) -> dict[str, int]:
+        """Entry type → subcategory id, for the starter-list names in TYPE_SUBCATEGORIES that
+        exist; a type whose subcategory was renamed or never seeded gets no suggestion."""
+        rows = self.conn.execute(
+            select(subcategory.c.name, subcategory.c.id)
+            .join(household, household.c.id == subcategory.c.household_id)
+            .where(
+                household.c.name == self.household_name,
+                subcategory.c.name.in_(set(TYPE_SUBCATEGORIES.values())),
+            )
+        )
+        ids = {name: subcategory_id for name, subcategory_id in rows}
+        return {
+            entry_type: ids[name] for entry_type, name in TYPE_SUBCATEGORIES.items() if name in ids
         }
 
 
@@ -45,17 +69,20 @@ def accepted_rules(conn: Connection, confirmed: Collection[ConfirmedEntry]) -> l
     """Accepted rules, each with the confirmed entries that back it: the word in them and
     their subcategory the rule's."""
     accepted = conn.execute(
-        select(category_rule.c.word, subcategory.c.name)
-        .join(subcategory, subcategory.c.id == category_rule.c.subcategory_id)
+        select(category_rule.c.word, category_rule.c.subcategory_id)
         .where(category_rule.c.status == "accepted")
         .order_by(category_rule.c.word)
     ).all()
-    entry_words = [(words(e.counterparty_name, e.description), e.subcategory) for e in confirmed]
+    entry_words = [(words(e.counterparty_name, e.description), e.subcategory_id) for e in confirmed]
     return [
         Rule(
             word,
-            name,
-            sum(1 for found, confirmed_as in entry_words if word in found and confirmed_as == name),
+            subcategory_id,
+            sum(
+                1
+                for found, confirmed_as in entry_words
+                if word in found and confirmed_as == subcategory_id
+            ),
         )
-        for word, name in accepted
+        for word, subcategory_id in accepted
     ]

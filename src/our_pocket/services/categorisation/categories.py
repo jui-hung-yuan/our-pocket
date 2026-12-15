@@ -34,11 +34,18 @@ STARTER_LIST: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 @dataclass(frozen=True)
+class SubcategoryNode:
+    subcategory_id: int
+    name: str
+
+
+@dataclass(frozen=True)
 class CategoryNode:
     """A category with its subcategories, both in display order."""
 
+    category_id: int
     name: str
-    subcategories: tuple[str, ...]
+    subcategories: tuple[SubcategoryNode, ...]
 
 
 class SubcategoryNotFound(LookupError):
@@ -98,7 +105,7 @@ class CategoryService:
         """Every category with its subcategories, in display order."""
         household_id = self.household_id(household_name)
         rows = self.conn.execute(
-            select(category.c.id, category.c.name, subcategory.c.name)
+            select(category.c.id, category.c.name, subcategory.c.id, subcategory.c.name)
             .select_from(
                 category.outerjoin(subcategory, subcategory.c.category_id == category.c.id)
             )
@@ -106,15 +113,24 @@ class CategoryService:
             .order_by(category.c.position, category.c.id, subcategory.c.position, subcategory.c.id)
         ).all()
         names: dict[int, str] = {}
-        children: dict[int, list[str]] = {}
-        for category_id, category_name, subcategory_name in rows:
+        children: dict[int, list[SubcategoryNode]] = {}
+        for category_id, category_name, subcategory_id, subcategory_name in rows:
             names[category_id] = category_name
             children.setdefault(category_id, [])
-            if subcategory_name is not None:
-                children[category_id].append(subcategory_name)
-        return [CategoryNode(names[i], tuple(children[i])) for i in names]
+            if subcategory_id is not None:
+                children[category_id].append(SubcategoryNode(subcategory_id, subcategory_name))
+        return [CategoryNode(i, names[i], tuple(children[i])) for i in names]
+
+    def subcategory_names(self, household_name: str = DEFAULT_HOUSEHOLD) -> dict[int, str]:
+        """Subcategory names by id, for where a person reads them (D-052)."""
+        return {
+            node.subcategory_id: node.name
+            for category_node in self.tree(household_name)
+            for node in category_node.subcategories
+        }
 
     def subcategory_id(self, name: str, household_name: str = DEFAULT_HOUSEHOLD) -> int:
+        """The id of a subcategory a person typed (D-052)."""
         found: int | None = self.conn.execute(
             select(subcategory.c.id).where(
                 subcategory.c.household_id == self.household_id(household_name),

@@ -37,13 +37,13 @@ def confirmed():
 
     def build(
         counterparty_name: str | None,
-        subcategory: str,
+        subcategory_id: int,
         description: str | None = None,
         *,
         booked: date = date(2026, 1, 15),
     ) -> ConfirmedEntry:
         return ConfirmedEntry(
-            next(ids), booked, "card_payment", counterparty_name, description, subcategory, True
+            next(ids), booked, "card_payment", counterparty_name, description, subcategory_id, True
         )
 
     return build
@@ -75,3 +75,9 @@ def entry_ids(ledger):
         )
 
     return find
+
+
+@pytest.fixture
+def subcategory(ledger):
+    """A starter-list subcategory's id, by name."""
+    return CategoryService(ledger).subcategory_id
