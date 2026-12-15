@@ -19,6 +19,8 @@ flowchart TB
         BAT["BatchService<br/>read-only, freshness and batch history"]
         LED["LedgerService<br/>read-only, month ends and positions at cost"]
         REC["ReconciliationService<br/>ledger vs app snapshot"]
+        CATL["categories/<br/>the category list"]
+        CAT["categorisation/<br/>confirmations, rules, suggestions<br/>pure baseline beside them"]
     end
 
     subgraph etl["etl/  (getting data in)"]
@@ -42,6 +44,9 @@ flowchart TB
     CLI --> ACC
     CLI --> LED
     CLI --> REC
+    CLI --> CATL
+    CLI --> CAT
+    CAT --> CATL
     API --> BAT
     API --> LED
     API --> ACC
@@ -52,6 +57,8 @@ flowchart TB
     ACC --> SCHEMA
     BAT --> SCHEMA
     LED --> SCHEMA
+    CAT --> SCHEMA
+    CATL --> SCHEMA
     LD --> SCHEMA
     SCHEMA --- PG
 ```
@@ -63,6 +70,7 @@ Dependencies point **down only**. [`.importlinter`](../.importlinter) enforces i
 | `interfaces/` | everything below | — |
 | `interfaces/api/` | `services`, `db` (the engine) | `etl`, `db.schema`, and `sqlalchemy` outside `dependencies.py`: it reads data through services only ([D-045](decisions.md#d-045-a-thin-fastapi-over-services-for-the-react-app)) |
 | `services/` | `etl` (models, registry, load), `db` | `interfaces` |
+| `services/categorisation/` `models`, `entry_words`, `counterparty_memory`, `rule_proposals`, `baseline` | each other | `db`, `sqlalchemy`, `interfaces` (they're **pure**, so the benchmark can rebuild them for any month, D-049) |
 | `etl/` | `db` (only from `load/`) | `services`, `interfaces` |
 | `etl/extract/`, `etl/parse/` | `etl.models` | `db`, `sqlalchemy`, `services`, `interfaces` (they're **pure**) |
 | `db/` | `config` | anything above it |
@@ -267,7 +275,8 @@ Each layer has its own Postgres schema (D-017).
 | L0 file | `staging.import_batch` (sha256, signature) | `BatchStore` | audit |
 | L1 raw | `raw.raw_row`: append-only, enforced by a trigger | `BatchStore.stage` | re-parsing, audit |
 | L2 staged | `staging.staged_row`, `staging.import_flag` | `BatchStore.stage` | review (`batch show`), `commit` |
-| L3 ledger | `core.ledger_entry` (accounts also in `core`; `export_account_name` names N26 spaces) | `BatchStore.commit` | `LedgerService` only |
+| L3 ledger | `core.ledger_entry` (accounts also in `core`; `export_account_name` names N26 spaces) | `BatchStore.commit` | `LedgerService`, and the categorisation services |
+| Categories | `core.category`, `core.subcategory`, `core.confirmation`, `core.category_rule`; suggestions are never stored (D-051) | `CategoryService`, `ConfirmationService`, `RuleService` | `SuggestionService`, the benchmark |
 
 ## 6. Adding things
 
@@ -317,6 +326,8 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` and `month_ends()` for the Net worth screen (cash and positions at cost per asset class), `positions_at_cost()`, `net_worth_by_account()` |
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
+| `services/categories/` | `CategoryService`: the category list (D-041), seeded from the starter list; the tree with ids, and a typed subcategory name turned into its id (D-052) |
+| `services/categorisation/` | Confirmations, rules and suggestions (D-049–D-051). Its `models.py` holds the records passed between its modules, as `etl/models.py` does for the ETL steps; how they're stored is in `db/schema.py`. Pure: `entry_words.py` `words()`, `counterparty_memory.py`, `rule_proposals.py` `propose_rules()`, `baseline.py` `suggest()`. Over the database: `confirmations.py`, `rules.py`, `suggestions.py` |
 | `interfaces/cli.py` | `our-pocket` command line |
 | `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `dependencies.py` services on one connection per request (the only module importing SQLAlchemy), `responses.py` what it sends, `routes/` one router per resource |
 | `frontend/` | React app (`make app`, D-042): one folder per screen in `src/pages/`, API types generated into `src/api/schema.ts` |

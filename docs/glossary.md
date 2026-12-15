@@ -53,12 +53,29 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | snapshot | Cash and positions as an app shows them, typed in by hand | `AppSnapshot` |
 | reconciliation | The ledger checked against a snapshot | `ReconciliationService` |
 
+## Categories
+
+| Term | Means | In code |
+|---|---|---|
+| category | A group of subcategories (Food, Housing…), from a list we manage. Follows from the subcategory; never set on an entry | `category`, `CategoryService` |
+| subcategory | What an entry is set to (Food › Groceries). Names are unique in a household; a typed name becomes its id at the edge (D-052). No subcategory: uncategorised | `subcategory` |
+| confirm | A member sets an entry's subcategory, e.g. "Frischmarkt, 12 Nov" → Groceries. Not "label" | `ConfirmationService.confirm`, `confirmation` |
+| blind | A confirmation made with no suggestion on screen, e.g. a row in a CSV exported without suggestions | `confirmation.blind` |
+| gold set | The blind confirmations: the answers the benchmark scores against | `ConfirmationService.confirmed(blind=True)` |
+| suggestion | A subcategory offered for an unconfirmed entry, with its source and confidence, e.g. Groceries · rule · high | `Suggestion`, `SuggestionService` |
+| source | Where a suggestion came from: `type`, `rule` or `memory` (later `llm`, `knn`), tried in that order | `Suggestion.source` |
+| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy | `TYPE_SUBCATEGORIES` |
+| rule | A word → a subcategory that a member accepted, e.g. `frischmarkt` → Groceries; it suggests for every unconfirmed entry whose counterparty name or payment reference contains the word | `category_rule`, `RuleService` |
+| rule proposal | A rule the app offers from confirmed entries, e.g. "frischmarkt → Groceries · 32 of 33"; applied only once accepted | `RuleProposal`, `propose_rules` |
+| counterparty memory | Suggests the subcategory most often confirmed for the same counterparty name (case ignored), e.g. "Stadtwerke Nord" confirmed 12 of 12 as Utilities → Utilities, high. "Stadtwerke Nord GmbH" is another name | `CounterpartyMemory` |
+| intermediary | A counterparty that stands for many merchants, e.g. PayPal; its memory is low, and the merchant is only in the payment reference | `CounterpartyMemory.is_intermediary` |
+| baseline | The classical suggester: a type suggestion, else a rule, else counterparty memory. The LLM and kNN are the other suggesters it is compared with | `categorisation/baseline.py`, `suggest` |
+| payment reference | The free text that comes with a payment, e.g. "1043… Vodafone GmbH" on a PayPal entry (N26 "Payment Reference") | `description` |
+| confidence | How sure a suggestion is: high, middle or low, whatever its source. High counts as looks right; low counts as no suggestion ([D-043](decisions.md#d-043-the-llm-rates-each-suggestion-high-middle-or-low-spending-counts-suggestions), D-051) | `Suggestion.confidence` |
+| unreviewed | An entry whose category no member has confirmed, e.g. committed in bulk. Not "unverified", which is about cash | no `confirmation` row |
+
 ## Planned (V2)
 
 | Term | Means |
 |---|---|
-| category | A group of subcategories (Food, Housing…), from a list we manage. Follows from the subcategory; never set on an entry |
-| subcategory | What an entry is set to (Food › Groceries). No subcategory: uncategorised, needs review |
-| confidence | How sure the LLM is of a suggested subcategory: high, middle or low. Only high counts as looks right; low counts as no suggestion ([D-043](decisions.md#d-043-the-llm-rates-each-suggestion-high-middle-or-low-spending-counts-suggestions)) |
-| unreviewed | An entry whose category no member has confirmed, e.g. committed in bulk. Not "unverified", which is about cash |
 | correction | A changed field, stored with the original value, who and when |

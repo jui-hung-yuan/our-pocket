@@ -9,11 +9,18 @@ our-pocket batch commit 1 --accept-warnings
 our-pocket ledger --account "TR Depot"
 our-pocket reconcile data/raw/trade_republic/app_2026-11-24.json   # ledger vs the app
 our-pocket synth fixtures          # regenerate everything under data/synthetic/
+our-pocket categories seed         # D-041's starter list
+our-pocket confirm export data/confirm.csv --from 2025-01 --to 2025-06
+our-pocket confirm import data/confirm.csv   # after filling the subcategory column
+our-pocket rules accept market Groceries
 """
 
 import argparse
+import calendar
+import csv
 import sys
 from collections import Counter
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -33,6 +40,19 @@ from our_pocket.services import (
     Reconciliation,
     ReconciliationService,
 )
+from our_pocket.services.categories import (
+    CategoryService,
+    HouseholdNotFound,
+    SubcategoryNotFound,
+)
+from our_pocket.services.categorisation import (
+    ConfirmationRefused,
+    ConfirmationRow,
+    ConfirmationService,
+    RuleService,
+    SuggestionService,
+)
+from our_pocket.services.categorisation.rule_proposals import RuleProposal
 from our_pocket.synthetic import FIXTURES, write_fixtures
 from our_pocket.synthetic import trade_republic as synth_tr
 
@@ -181,6 +201,186 @@ def cmd_synth_tr(args: argparse.Namespace) -> None:
     print(f"wrote {len(export.rows)} rows to {args.out}")
 
 
+# --- categories, confirmations and rules (D-049, D-050) -------------------------------
+
+EXPORT_COLUMNS = (
+    "entry_id",
+    "booking_date",
+    "account",
+    "amount",
+    "counterparty_name",
+    "payment_reference",
+    "subcategory",
+)
+
+
+def _month(value: str) -> tuple[int, int]:
+    """`YYYY-MM` as (year, month)."""
+    try:
+        year, month = (int(part) for part in value.split("-"))
+        date(year, month, 1)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a month (YYYY-MM): {value!r}") from None
+    return year, month
+
+
+def _print_proposals(proposals: list[RuleProposal], names: dict[int, str]) -> None:
+    if not proposals:
+        return
+    print("rule proposals (accept with `rules accept WORD SUBCATEGORY`):")
+    for proposal in proposals:
+        print(
+            f"  {proposal.word} → {names[proposal.subcategory_id]}"
+            f"  ({proposal.supporting} of {proposal.containing})"
+        )
+
+
+def cmd_categories_seed(args: argparse.Namespace) -> None:
+    with get_engine().begin() as conn:
+        added = CategoryService(conn).add_starter_list(args.household)
+    print(f"{added} categories and subcategories added")
+
+
+def cmd_categories_show(args: argparse.Namespace) -> None:
+    with get_engine().connect() as conn:
+        tree = CategoryService(conn).tree(args.household)
+        counts = Counter(c.subcategory_id for c in ConfirmationService(conn).confirmed())
+    for node in tree:
+        print(node.name)
+        for child in node.subcategories:
+            print(f"  {child.name:<34}{counts[child.subcategory_id]:>6}")
+
+
+def cmd_confirm_export(args: argparse.Namespace) -> None:
+    booked_from = booked_to = None
+    if args.from_month:
+        year, month = args.from_month
+        booked_from = date(year, month, 1)
+    if args.to_month:
+        year, month = args.to_month
+        booked_to = date(year, month, calendar.monthrange(year, month)[1])
+    with get_engine().connect() as conn:
+        entries = ConfirmationService(conn).unconfirmed(
+            booked_from=booked_from, booked_to=booked_to
+        )
+        suggestions = (
+            SuggestionService(conn).suggestions([e.entry_id for e in entries])
+            if args.with_suggestions
+            else {}
+        )
+        names = CategoryService(conn).subcategory_names() if args.with_suggestions else {}
+    header = [*EXPORT_COLUMNS, "suggestion"] if args.with_suggestions else list(EXPORT_COLUMNS)
+    # A half-filled file is a member's work; don't lose it to a second export.
+    if Path(args.file).exists() and not args.force:
+        raise FileExistsError(f"{args.file} already exists; use --force to overwrite it")
+    with Path(args.file).open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(header)
+        for entry in entries:
+            row = [
+                entry.entry_id,
+                entry.booking_date.isoformat(),
+                entry.account,
+                entry.amount,
+                entry.counterparty_name or "",
+                entry.description or "",
+                "",
+            ]
+            if args.with_suggestions:
+                suggestion = suggestions.get(entry.entry_id)
+                row.append(
+                    ""
+                    if suggestion is None
+                    else f"{names[suggestion.subcategory_id]} · {suggestion.source}"
+                    f" · {suggestion.confidence}"
+                )
+            writer.writerow(row)
+    blind = "" if args.with_suggestions else ", blind"
+    print(f"{len(entries)} unconfirmed entries written to {args.file}{blind}")
+
+
+def cmd_confirm_import(args: argparse.Namespace) -> None:
+    with Path(args.file).open(newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        columns = reader.fieldnames or []
+        if not {"entry_id", "subcategory"} <= set(columns):
+            raise ValueError(
+                f"{args.file} needs the columns entry_id, subcategory (comma-separated, "
+                "as `confirm export` writes them)"
+            )
+        blind = "suggestion" not in columns
+        with get_engine().connect() as conn:
+            ids = {name: i for i, name in CategoryService(conn).subcategory_names().items()}
+        rows = []
+        problems = []
+        for row in reader:
+            subcategory_name = (row["subcategory"] or "").strip()
+            if not subcategory_name:
+                continue
+            entry_id = (row["entry_id"] or "").strip()
+            if not entry_id.isdigit():
+                problems.append(f"line {reader.line_num}: entry_id {entry_id!r} is not a number")
+                continue
+            if subcategory_name not in ids:
+                problems.append(f"entry {entry_id}: no subcategory {subcategory_name!r}")
+                continue
+            rows.append(ConfirmationRow(int(entry_id), ids[subcategory_name]))
+    try:
+        if problems:
+            raise ConfirmationRefused(problems)
+        with get_engine().begin() as conn:
+            confirmed = ConfirmationService(conn).confirm_many(rows, blind=blind)
+    except ConfirmationRefused as refused:
+        print("error: nothing confirmed:", file=sys.stderr)
+        for problem in refused.problems:
+            print(f"  {problem}", file=sys.stderr)
+        sys.exit(1)
+    print(f"{confirmed} entries confirmed, {'blind' if blind else 'not blind'}")
+    with get_engine().connect() as conn:
+        _print_proposals(RuleService(conn).proposals(), {v: k for k, v in ids.items()})
+
+
+def cmd_rules_proposals(args: argparse.Namespace) -> None:
+    with get_engine().connect() as conn:
+        proposals = RuleService(conn).proposals()
+        names = CategoryService(conn).subcategory_names()
+    _print_proposals(proposals, names)
+    if not proposals:
+        print("no rule proposals")
+
+
+def cmd_rules_accept(args: argparse.Namespace) -> None:
+    with get_engine().begin() as conn:
+        subcategory_id = CategoryService(conn).subcategory_id(args.subcategory)
+        suggested = RuleService(conn).accept(args.word, subcategory_id)
+    print(
+        f"rule {args.word.lower()} → {args.subcategory}: "
+        f"{suggested} unconfirmed entries now suggested as {args.subcategory}"
+    )
+
+
+def cmd_rules_reject(args: argparse.Namespace) -> None:
+    with get_engine().begin() as conn:
+        RuleService(conn).reject(args.word)
+    print(f"{args.word.lower()} won't be proposed again")
+
+
+def cmd_rules_remove(args: argparse.Namespace) -> None:
+    with get_engine().begin() as conn:
+        RuleService(conn).remove(args.word)
+    print(f"rule {args.word.lower()} removed")
+
+
+def cmd_rules_list(args: argparse.Namespace) -> None:
+    with get_engine().connect() as conn:
+        rules = RuleService(conn).accepted()
+        names = CategoryService(conn).subcategory_names()
+    for rule in rules:
+        print(f"{rule.word} → {names[rule.subcategory_id]}  ({rule.supporting} confirmed)")
+    if not rules:
+        print("no rules")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="our-pocket", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(required=True)
@@ -234,6 +434,50 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("snapshot", help="JSON: account, as_of, cash, optional positions")
     rec.set_defaults(func=cmd_reconcile)
 
+    categories = sub.add_parser(
+        "categories", help="the categories entries are confirmed against"
+    ).add_subparsers(required=True)
+    seed = categories.add_parser("seed", help="add the starter list (D-041)")
+    seed.add_argument("--household", default=DEFAULT_HOUSEHOLD)
+    seed.set_defaults(func=cmd_categories_seed)
+    show = categories.add_parser("show", help="categories, with confirmed entries per subcategory")
+    show.add_argument("--household", default=DEFAULT_HOUSEHOLD)
+    show.set_defaults(func=cmd_categories_show)
+
+    confirm = sub.add_parser(
+        "confirm", help="confirm entries' subcategories through a CSV"
+    ).add_subparsers(required=True)
+    export = confirm.add_parser("export", help="write unconfirmed entries to fill in")
+    export.add_argument("file", help="keep it under data/: it holds real entries")
+    export.add_argument("--from", dest="from_month", type=_month, help="YYYY-MM")
+    export.add_argument("--to", dest="to_month", type=_month, help="YYYY-MM")
+    export.add_argument(
+        "--with-suggestions",
+        action="store_true",
+        help="add a suggestion column; confirmations from the file are then not blind",
+    )
+    export.add_argument("--force", action="store_true", help="overwrite an existing file")
+    export.set_defaults(func=cmd_confirm_export)
+    load = confirm.add_parser("import", help="confirm every row with a subcategory filled in")
+    load.add_argument("file")
+    load.set_defaults(func=cmd_confirm_import)
+
+    rules = sub.add_parser("rules", help="accept or reject proposed rules").add_subparsers(
+        required=True
+    )
+    rules.add_parser("proposals").set_defaults(func=cmd_rules_proposals)
+    accept = rules.add_parser("accept")
+    accept.add_argument("word")
+    accept.add_argument("subcategory")
+    accept.set_defaults(func=cmd_rules_accept)
+    reject_rule = rules.add_parser("reject")
+    reject_rule.add_argument("word")
+    reject_rule.set_defaults(func=cmd_rules_reject)
+    remove = rules.add_parser("remove")
+    remove.add_argument("word")
+    remove.set_defaults(func=cmd_rules_remove)
+    rules.add_parser("list").set_defaults(func=cmd_rules_list)
+
     synth = sub.add_parser("synth", help="generate synthetic exports").add_subparsers(required=True)
     fixtures = synth.add_parser(
         "fixtures", help=f"regenerate the {len(FIXTURES)} committed synthetic file(s)"
@@ -255,7 +499,15 @@ def main(argv: list[str] | None = None) -> None:
     except IntegrityError as exc:
         print(f"error: {exc.orig}", file=sys.stderr)
         sys.exit(1)
-    except (BatchError, AccountNotFound, ExtractionError, ValueError, OSError) as exc:
+    except (
+        BatchError,
+        AccountNotFound,
+        HouseholdNotFound,
+        SubcategoryNotFound,
+        ExtractionError,
+        ValueError,
+        OSError,
+    ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(1)
 
