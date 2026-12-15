@@ -20,6 +20,8 @@ from our_pocket.services.categorisation.models import ConfirmedEntry, Entry, Rul
 
 
 class SuggestionService:
+    """The baseline's suggestions for entries, from today's confirmations and accepted rules."""
+
     def __init__(self, conn: Connection, household_name: str = DEFAULT_HOUSEHOLD) -> None:
         self.conn = conn
         self.household_name = household_name

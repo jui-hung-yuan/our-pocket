@@ -35,6 +35,8 @@ class UnconfirmedEntry(Entry):
 
 @dataclass(frozen=True)
 class ConfirmationRow:
+    """One entry to confirm as one subcategory, as `confirm_many` takes them."""
+
     entry_id: int
     subcategory_id: int
 
@@ -48,6 +50,8 @@ class ConfirmationRefused(ValueError):
 
 
 class ConfirmationService:
+    """Stores what members confirm and reads it back, for suggestions and the benchmark."""
+
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
 

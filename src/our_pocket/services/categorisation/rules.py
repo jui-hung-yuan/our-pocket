@@ -17,12 +17,17 @@ class RuleNotProposed(ValueError):
 
 
 class RuleService:
+    """What a member decides about rule proposals, and the accepted rules that follow."""
+
     def __init__(self, conn: Connection, household_name: str = DEFAULT_HOUSEHOLD) -> None:
         self.conn = conn
         self.household_name = household_name
         self.categories = CategoryService(conn)
 
     def proposals(self) -> list[RuleProposal]:
+        """Current rule proposals from every confirmed entry, most supporting entries first.
+        Words already accepted or rejected are left out. Worked out on each call, never
+        stored."""
         return ConfirmationService(self.conn).proposals()
 
     def accept(self, word: str, subcategory_id: int) -> int:
@@ -51,9 +56,15 @@ class RuleService:
         )
 
     def reject(self, word: str) -> None:
+        """Never propose `word` again (any case). Rejecting an accepted rule ends it: the
+        entries it turned green lose that suggestion. A word not yet proposed can be rejected
+        ahead of time. Confirmations are never touched."""
         self._decide(word.lower(), None)
 
     def remove(self, word: str) -> None:
+        """Forget the decision about `word`, accepted or rejected, so it can be proposed
+        again once confirmations support it. Removing an accepted rule takes back its
+        suggestions; a word with no decision is ignored. Confirmations are never touched."""
         self.conn.execute(
             delete(category_rule).where(
                 category_rule.c.household_id == self._household_id(),

@@ -18,6 +18,11 @@
   (CLI, snapshot files) and back where a person reads it (screens, output); services, the API
   and React state pass ids.
 
+## Docstrings
+- Every public class and method has one: what it does, what it returns or raises, and what the
+  name can't say (what it changes and leaves alone, edge cases). Methods that change state need
+  it most. A private helper gets one only when its name isn't enough.
+
 ## Privacy
 - Real names, amounts, counts and export file names stay in `data/raw/` and `docs/private/`,
   scratch notes included. Committed files use invented ones.

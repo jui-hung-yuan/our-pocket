@@ -35,6 +35,8 @@ STARTER_LIST: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 @dataclass(frozen=True)
 class SubcategoryNode:
+    """A subcategory as a screen lists it: the id to send back, the name to show."""
+
     subcategory_id: int
     name: str
 
@@ -57,6 +59,8 @@ class HouseholdNotFound(LookupError):
 
 
 class CategoryService:
+    """The household's categories and subcategories, and turning a typed name into an id."""
+
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
 
@@ -142,6 +146,8 @@ class CategoryService:
         return found
 
     def household_id(self, name: str, *, create: bool = False) -> int:
+        """The id of the household called `name`; created when `create`, else
+        HouseholdNotFound."""
         found: int | None = self.conn.execute(
             select(household.c.id).where(household.c.name == name)
         ).scalar_one_or_none()
