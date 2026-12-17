@@ -718,3 +718,14 @@ grouping by the merchant parsed from the reference (each provider writes it diff
 LLM reads the reference later).
 **Why:** one tap stops wrong greens from spreading through years of history, and the switch
 is where the entry is looked at.
+
+### D-057: Tax and fee lines are set by their type, like interest
+*2026-12-17*
+
+**Chose:** `tax`, `tax_adjustment` and `tax_base` are Admin & fees › Taxes and `fee` is
+Admin & fees › Bank fees, from the entry type, extending D-049's list. Like the other
+type-set entries they never reach the backlog and are left out of the benchmark (D-050).
+**Over:** picking them by hand (an N26 tax line has no name or reference, so nothing learns
+from it, and every interest payment brings two); a rule on a word (there is no word).
+**Why:** the type already says what they are; a member's time goes to entries only a person
+can place.

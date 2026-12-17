@@ -67,7 +67,7 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | gold set | The blind confirmations: the answers the benchmark scores against | `ConfirmationService.confirmed(blind=True)` |
 | suggestion | A subcategory offered for an unconfirmed entry, with its source and confidence, e.g. Groceries · rule · high | `Suggestion`, `SuggestionService` |
 | source | Where a suggestion came from: `type`, `rule` or `memory` (later `llm`, `knn`), tried in that order | `Suggestion.source` |
-| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy | `TYPE_SUBCATEGORIES` |
+| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy; `tax` → Admin & fees › Taxes (D-057) | `TYPE_SUBCATEGORIES` |
 | rule | A word → a subcategory that a member accepted, e.g. `frischmarkt` → Groceries; it suggests for every unconfirmed entry whose counterparty name or payment reference contains the word | `category_rule`, `RuleService` |
 | rule proposal | A rule the app offers from confirmed entries, e.g. "frischmarkt → Groceries · 32 of 33"; applied only once accepted | `RuleProposal`, `propose_rules` |
 | counterparty memory | Suggests the subcategory most often confirmed for the same counterparty name (case ignored), e.g. "Stadtwerke Nord" confirmed 12 of 12 as Utilities → Utilities, high. "Stadtwerke Nord GmbH" is another name | `CounterpartyMemory` |

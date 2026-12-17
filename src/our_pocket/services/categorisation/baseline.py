@@ -20,6 +20,10 @@ TYPE_SUBCATEGORIES: Mapping[str, str] = {
     "sell": "Sell",
     "dividend": "Dividends",
     "interest": "Interest",
+    "tax": "Taxes",
+    "tax_adjustment": "Taxes",
+    "tax_base": "Taxes",
+    "fee": "Bank fees",
 }
 
 

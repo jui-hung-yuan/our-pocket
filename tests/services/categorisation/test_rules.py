@@ -131,3 +131,14 @@ def test_entry_type_is_suggested_as_its_starter_list_subcategory(ledger, subcate
         subcategory("Between own accounts / spaces"),
         "type",
     )
+
+
+@pytest.mark.parametrize(("entry_type", "expected"), [("tax", "Taxes"), ("fee", "Bank fees")])
+def test_tax_and_fee_lines_are_set_by_type_never_picked(ledger, subcategory, entry_type, expected):
+    """Tax on interest and bank fees have no name to learn from: picked by hand, every month."""
+    line = ledger.execute(
+        select(ledger_entry.c.id).where(ledger_entry.c.entry_type == entry_type).limit(1)
+    ).scalar_one()
+    suggestion = SuggestionService(ledger).suggestions([line])[line]
+    assert (suggestion.subcategory_id, suggestion.source) == (subcategory(expected), "type")
+    assert line not in {entry.entry_id for entry in ConfirmationService(ledger).unconfirmed()}
