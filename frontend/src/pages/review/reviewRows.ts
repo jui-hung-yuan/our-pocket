@@ -48,6 +48,14 @@ export function unreviewedCount(rows: ReviewRow[], decisions: Decisions): number
   return rows.filter((row) => row.confirmable && !decisions.picked.has(row.staged_row_id)).length;
 }
 
+/** What "Confirm" under Look right picks: each row green by its own suggestion, as suggested
+ * ([staged row id, subcategory id]); rows already picked or not confirmable are left alone. */
+export function lookRightPicks(rows: ReviewRow[], decisions: Decisions): [number, number][] {
+  return rows
+    .filter((row) => row.confirmable && !decisions.picked.has(row.staged_row_id) && toneOf(row, decisions) === "green")
+    .map((row) => [row.staged_row_id, row.suggestion!.subcategory_id]);
+}
+
 export function picksOf(decisions: Decisions): Pick[] {
   return [...decisions.picked].map(([staged_row_id, subcategory_id]) => ({ staged_row_id, subcategory_id }));
 }

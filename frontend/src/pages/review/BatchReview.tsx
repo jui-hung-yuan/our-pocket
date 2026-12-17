@@ -17,6 +17,7 @@ import {
   NO_DECISIONS,
   commitBlockers,
   entryName,
+  lookRightPicks,
   picksOf,
   sortForReview,
   toneOf,
@@ -72,11 +73,14 @@ export function BatchReview({ batchId, staged, onDone }: BatchReviewProps) {
   const lookRight = sorted.filter((row) => toneOf(row, decisions) === "green");
   const { errors, warnings } = commitBlockers(rows, decisions);
   const unreviewed = unreviewedCount(rows, decisions);
+  const confirmable = lookRightPicks(rows, decisions);
 
   const pick = (row: ReviewRow, subcategoryId: number) => {
     setDecisions({ ...decisions, picked: new Map(decisions.picked).set(row.staged_row_id, subcategoryId) });
     setPicking(null);
   };
+  // Picks are kept on screen and sent with the commit (D-053), so these are too.
+  const confirmLookRight = () => setDecisions({ ...decisions, picked: new Map([...decisions.picked, ...confirmable]) });
   const accept = (row: ReviewRow, accepted: boolean) => {
     const next = new Set(decisions.accepted);
     if (accepted) next.add(row.staged_row_id);
@@ -150,21 +154,31 @@ export function BatchReview({ batchId, staged, onDone }: BatchReviewProps) {
         ) : (
           <p className="px-4 py-5 text-muted-foreground">Nothing left to check.</p>
         )}
-        <button
-          onClick={() => setLookRightOpen(!lookRightOpen)}
-          aria-expanded={lookRightOpen}
-          className="flex w-full items-center gap-3 border-t-[6px] border-background px-4 py-3 text-left hover:bg-[#f8f9fb]"
-        >
-          <span className="inline-block size-2.5 rounded-full bg-positive" />
-          <span className="flex-1">
-            <span className="num font-semibold">{formatCount(lookRight.length)}</span>{" "}
-            <span className="text-muted-foreground">look right</span>
-          </span>
-          <Icon
-            path={CHEVRON}
-            className={`size-4 text-muted-foreground transition-transform ${lookRightOpen ? "rotate-90" : ""}`}
-          />
-        </button>
+        <div className="flex items-center gap-3 border-t-[6px] border-background pr-4 hover:bg-[#f8f9fb]">
+          <button
+            onClick={() => setLookRightOpen(!lookRightOpen)}
+            aria-expanded={lookRightOpen}
+            className="flex flex-1 items-center gap-3 py-3 pl-4 text-left"
+          >
+            <span className="inline-block size-2.5 rounded-full bg-positive" />
+            <span className="flex-1">
+              <span className="num font-semibold">{formatCount(lookRight.length)}</span>{" "}
+              <span className="text-muted-foreground">look right</span>
+            </span>
+            <Icon
+              path={CHEVRON}
+              className={`size-4 text-muted-foreground transition-transform ${lookRightOpen ? "rotate-90" : ""}`}
+            />
+          </button>
+          {confirmable.length > 0 && (
+            <button
+              onClick={confirmLookRight}
+              className="shrink-0 rounded-full bg-primary px-4 py-1.5 font-semibold text-white"
+            >
+              Confirm {formatCount(confirmable.length)}
+            </button>
+          )}
+        </div>
         {lookRightOpen && <ul className="divide-y divide-secondary">{lookRight.map(item)}</ul>}
       </section>
 

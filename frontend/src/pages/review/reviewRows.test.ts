@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 
 import type { ReviewRow } from "../../api/client";
-import { type Decisions, NO_DECISIONS, commitBlockers, sortForReview, toneOf, unreviewedCount } from "./reviewRows";
+import {
+  type Decisions,
+  NO_DECISIONS,
+  commitBlockers,
+  lookRightPicks,
+  sortForReview,
+  toneOf,
+  unreviewedCount,
+} from "./reviewRows";
 
 function row(id: number, changes: Partial<ReviewRow> = {}): ReviewRow {
   return {
@@ -66,5 +74,22 @@ describe("unreviewedCount", () => {
   test("confirmable rows without a pick, even when they look right", () => {
     const rows = [row(1, { suggestion: high }), row(2), row(3, { confirmable: false })];
     expect(unreviewedCount(rows, decided([[2, 7]]))).toBe(1);
+  });
+});
+
+describe("lookRightPicks", () => {
+  test("each row that looks right by its suggestion, as suggested; nothing to check, nothing picked", () => {
+    const rows = [
+      row(1, { suggestion: high }),
+      row(2, { suggestion: { ...high, subcategory_id: 7 } }),
+      row(3, { suggestion: middle }),
+      row(4, { suggestion: high }),
+      row(5, { suggestion: high, flags: [warning] }),
+      row(6, { suggestion: high, confirmable: false }),
+    ];
+    expect(lookRightPicks(rows, decided([[4, 9]]))).toEqual([
+      [1, 1],
+      [2, 7],
+    ]);
   });
 });

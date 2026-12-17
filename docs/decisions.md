@@ -655,7 +655,8 @@ the categories branch.
 baseline's suggestion, worked out for staged rows as for entries. Picked subcategories and
 accepted warnings stay in the browser; Commit sends the picks, and `ReviewService.commit`
 commits the batch and confirms each pick on the entry its row became, in one transaction. A pick
-is blind when review showed no suggestion. About one counterparty in ten per batch is shown
+is blind when review showed no suggestion. "Confirm N" on Look right picks each of those rows as
+suggested, like a pick by hand. About one counterparty in ten per batch is shown
 blind, all its rows without a suggestion: drawn from a hash of the batch and the name
 (`blind_sample.py`), so commit knows what review showed. Commit stays
 disabled until every warning is accepted; the batch stores `warnings_accepted` as before. Upload
