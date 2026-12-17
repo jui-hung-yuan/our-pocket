@@ -17,7 +17,10 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | stage | Store a batch's rows and flags without touching the ledger | `BatchStore.stage`, status `staged` |
 | commit / reject | End a batch's review: its new rows enter the ledger, or none do | statuses `committed`, `rejected` |
 | reject at intake | Refuse a file before parsing (unknown schema, wrong institution) | `reject_at_intake` |
-| review | Looking at a staged batch's flags before committing or rejecting it | `batch show`; the Review screen (U11) later |
+| review | Looking at a staged batch's new rows, their flags and subcategories, before committing or rejecting it; subcategories picked there are confirmed on commit ([D-053](decisions.md#d-053-review-keeps-picks-on-screen-and-sends-them-with-the-commit-one-counterparty-in-ten-blind)) | `ReviewService`, Review screen; `batch show` |
+| pick | A subcategory chosen in Review: on a staged row, confirmed on commit; in the backlog, confirmed at once | `RowPick`, `ConfirmationRow` |
+| backlog | Committed entries no member has confirmed, by month and counterparty; Review's second mode ([D-054](decisions.md#d-054-the-backlog-committed-entries-confirmed-a-counterparty-at-a-time-at-once)). A month shows them as To check, Looks right and Done ([D-055](decisions.md#d-055-a-backlog-month-in-three-sections-to-check-looks-right-done)) | `BacklogService`, `entrySection` |
+| shown blind | A counterparty whose suggestions Review hides in one batch or month, about one in ten, so picks on it are blind | `is_shown_blind` |
 | flag | Something about a row or file that can't be trusted as read: code, severity, message | `Flag`, `import_flag` |
 | severity | `error` blocks the commit, `warning` needs accepting, `info` is audit trail | `FLAG_SEVERITIES` |
 | duplicate | A row already in the ledger; skipped on commit | `duplicate_of`, flag `already_in_ledger` |

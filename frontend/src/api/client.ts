@@ -9,18 +9,38 @@ export type MonthEnd = Schemas["MonthEndResponse"];
 export type Position = Schemas["PositionResponse"];
 export type AccountNetWorth = Schemas["AccountNetWorthResponse"];
 export type Institution = Schemas["Institution"];
+export type ImportResult = Schemas["ImportResponse"];
+export type BatchReview = Schemas["BatchReviewResponse"];
+export type ReviewRow = Schemas["ReviewRowResponse"];
+export type Suggestion = Schemas["SuggestionResponse"];
+export type Pick = Schemas["PickRequest"];
+export type CommitOutcome = Schemas["CommitResponse"];
+export type Category = Schemas["CategoryResponse"];
+export type BacklogMonth = Schemas["BacklogMonthResponse"];
+export type MonthBacklog = Schemas["MonthBacklogResponse"];
+export type CounterpartyGroup = Schemas["CounterpartyGroupResponse"];
+export type BacklogEntry = Schemas["BacklogEntryResponse"];
+export type EntryPick = Schemas["EntryPickRequest"];
 
 /** An API error with the reason the API gave, when it gave one ("detail"). */
 export class ApiError extends Error {}
 
-async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+async function send<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
     const detail = typeof body?.detail === "string" ? body.detail : `${response.status} ${response.statusText}`;
     throw new ApiError(detail);
   }
-  return (await response.json()) as T;
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+function getJson<T>(path: string): Promise<T> {
+  return send(path);
+}
+
+function postJson<T>(path: string, body: unknown): Promise<T> {
+  return send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 }
 
 export function fetchFreshness(): Promise<AccountFreshness[]> {
@@ -45,4 +65,41 @@ export function fetchPositions(accountId: number | null): Promise<Position[]> {
 
 export function fetchNetWorthByAccount(): Promise<AccountNetWorth[]> {
   return getJson("/api/accounts/net-worth");
+}
+
+export function fetchCategories(): Promise<Category[]> {
+  return getJson("/api/categories");
+}
+
+/** Stage an export into an account; a refused file comes back rejected, with its reason. */
+export function importFile(accountId: number, file: File): Promise<ImportResult> {
+  const form = new FormData();
+  form.append("account_id", String(accountId));
+  form.append("file", file);
+  return send("/api/batches", { method: "POST", body: form });
+}
+
+export function fetchReview(batchId: number): Promise<BatchReview> {
+  return getJson(`/api/batches/${batchId}/review`);
+}
+
+export function commitBatch(batchId: number, acceptWarnings: boolean, picks: Pick[]): Promise<CommitOutcome> {
+  return postJson(`/api/batches/${batchId}/commit`, { accept_warnings: acceptWarnings, picks });
+}
+
+export function rejectBatch(batchId: number, reason: string): Promise<void> {
+  return postJson(`/api/batches/${batchId}/reject`, { reason });
+}
+
+export function fetchBacklogMonths(): Promise<BacklogMonth[]> {
+  return getJson("/api/backlog/months");
+}
+
+export function fetchBacklogMonth(month: string): Promise<MonthBacklog> {
+  return getJson(`/api/backlog/months/${month}`);
+}
+
+/** Confirm committed entries now, or change what was confirmed; all or none. */
+export function confirmEntries(picks: EntryPick[]): Promise<{ confirmed: number }> {
+  return postJson("/api/backlog/confirm", { picks });
 }

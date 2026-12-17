@@ -11,6 +11,8 @@ from our_pocket.services.batches import (
     AccountFreshness,
     BatchService,
     BatchSummary,
+    ImportService,
+    ReviewService,
 )
 from our_pocket.services.cost_basis import MissingBuys
 from our_pocket.services.ledger import (
@@ -37,10 +39,12 @@ __all__ = [
     "BatchSummary",
     "CashBalance",
     "HistoryPoint",
+    "ImportService",
     "Institution",
     "LedgerService",
     "MissingBuys",
     "PositionAtCost",
     "Reconciliation",
     "ReconciliationService",
+    "ReviewService",
 ]

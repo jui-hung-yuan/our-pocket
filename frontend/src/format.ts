@@ -42,6 +42,13 @@ export function formatSignedEuros(value: number): string {
   return (Math.round(value) > 0 ? "+" : "") + formatEuros(value);
 }
 
+const cents = new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" });
+
+/** An entry's amount to the cent, signed: "+€3,120.00", "−€48.37". */
+export function formatAmount(value: number): string {
+  return (value > 0 ? "+" : value < 0 ? "−" : "") + cents.format(Math.abs(value));
+}
+
 const ASSET_CLASSES: Record<string, [string, string]> = {
   STOCK: ["Stock", "Stocks"],
   FUND: ["ETF", "ETFs"],

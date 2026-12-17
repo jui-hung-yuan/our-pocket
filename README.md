@@ -6,8 +6,8 @@ unvalidated, and every number traces back to its file and line.
 Every bank exports its own CSV, and a quiet change to one breaks whatever was built on it.
 our-pocket reads Trade Republic and N26 exports into one Postgres ledger: an unknown format is
 refused, an odd row is flagged for review, and the result is checked against the apps' own
-balances. A local app shows net worth over time and every batch; batches are reviewed in the
-CLI.
+balances. A local app shows net worth over time and every batch, imports an export, and reviews each
+batch before it is committed.
 
 Status: V1 done. Next: categorisation and daily prices (V2).
 
@@ -53,7 +53,7 @@ make demo        # account "TR Demo" + synthetic Trade Republic import
 uv run our-pocket batch show 1
 uv run our-pocket batch commit 1 --accept-warnings
 uv run our-pocket ledger --account "TR Demo"
-make app         # http://localhost:5173: net worth over time, freshness and every batch
+make app         # http://localhost:5173: net worth, every batch, import and review
 ```
 
 Real exports go in git-ignored `data/raw/`:

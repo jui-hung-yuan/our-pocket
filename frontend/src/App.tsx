@@ -1,11 +1,11 @@
-import { useSyncExternalStore } from "react";
-
 import { useFreshness } from "./api/queries";
 import { Icon } from "./components/Icon";
 import { ImportsPage } from "./pages/imports/ImportsPage";
 import { NetWorthPage } from "./pages/networth/NetWorthPage";
+import { ReviewPage } from "./pages/review/ReviewPage";
+import { goTo, useHash } from "./route";
 
-type Screen = "networth" | "imports";
+type Screen = "networth" | "imports" | "review";
 
 // The screens of the mockups; those built so far are live, the rest disabled. Each has a URL
 // hash, so a reload stays on it.
@@ -13,19 +13,22 @@ const TABS = [
   { key: "networth", label: "Net worth", path: "M4 19V9m6 10V5m6 14v-7m4 7H2", hash: "#/net-worth" },
   { key: "spending", label: "Spending", path: "M12 3v9l6 6M21 12a9 9 0 1 1-9-9", hash: null },
   { key: "imports", label: "Imports", path: "M12 16V4m-5 5 5-5 5 5M4 20h16", hash: "#/imports" },
-  { key: "review", label: "Review", path: "M4 12l5 5L20 6", hash: null },
+  { key: "review", label: "Review", path: "M4 12l5 5L20 6", hash: "#/review" },
   { key: "categories", label: "Categories", path: "M4 6h16M4 12h10M4 18h6", hash: null },
 ];
 
-function subscribe(onChange: () => void) {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
-}
-
 /** The screen the URL hash names; Net worth for any other. */
 function useScreen(): Screen {
-  return useSyncExternalStore(subscribe, () => (window.location.hash === "#/imports" ? "imports" : "networth"));
+  const hash = useHash();
+  if (hash === "#/imports") return "imports";
+  return hash.startsWith("#/review") ? "review" : "networth";
 }
+
+const PAGES: Record<Screen, () => React.JSX.Element | null> = {
+  networth: NetWorthPage,
+  imports: ImportsPage,
+  review: ReviewPage,
+};
 
 function Tabs({ screen, staleCount }: { screen: Screen; staleCount: number }) {
   return TABS.map(({ key, label, path, hash }) => {
@@ -35,7 +38,7 @@ function Tabs({ screen, staleCount }: { screen: Screen; staleCount: number }) {
         key={key}
         disabled={hash === null}
         aria-current={active ? "page" : undefined}
-        onClick={() => hash && (window.location.hash = hash)}
+        onClick={() => hash && goTo(hash)}
         className={
           "relative flex flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[12px] font-medium whitespace-nowrap disabled:opacity-40 lg:flex-row lg:gap-2 lg:px-4 lg:py-2 lg:text-[14px] " +
           (active ? "text-primary lg:bg-card" : "text-muted-foreground hover:enabled:text-foreground")
@@ -60,8 +63,9 @@ export default function App() {
   const screen = useScreen();
   const freshness = useFreshness();
   const staleCount = (freshness.data ?? []).filter((account) => account.is_stale).length;
-  // Net worth sets cards beside lists on a wide screen; Imports is one column.
+  // Net worth sets cards beside lists on a wide screen; Imports and Review are one column.
   const width = screen === "networth" ? "max-w-[1100px]" : "max-w-[760px]";
+  const Page = PAGES[screen];
   return (
     <div className="min-h-full pb-28 font-sans lg:pb-12">
       <header className="sticky top-0 z-20 bg-background px-4">
@@ -73,7 +77,9 @@ export default function App() {
         </div>
       </header>
       <main className="px-4">
-        <div className={`mx-auto ${width}`}>{screen === "networth" ? <NetWorthPage /> : <ImportsPage />}</div>
+        <div className={`mx-auto ${width}`}>
+          <Page />
+        </div>
       </main>
       <nav
         aria-label="Screens"

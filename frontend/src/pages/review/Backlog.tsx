@@ -1,0 +1,358 @@
+import { type ReactNode, useState } from "react";
+
+import type { BacklogEntry, BacklogMonth, CounterpartyGroup, EntryPick } from "../../api/client";
+import { useBacklogMonth, useConfirmEntries } from "../../api/queries";
+import { Dot } from "../../components/Dot";
+import { Failed } from "../../components/Feedback";
+import { Icon } from "../../components/Icon";
+import { Pills } from "../../components/Pills";
+import { formatAmount, formatCount, formatDay, formatMonth } from "../../format";
+import { goTo } from "../../route";
+import {
+  acceptPicks,
+  backlogEntryName,
+  entryNote,
+  entryTone,
+  greenPicks,
+  type Section,
+  sectionGroups,
+  sharedSubcategory,
+  shownSubcategory,
+} from "./backlogRows";
+import { SubcategoryChip } from "./SubcategoryChip";
+import { SubcategoryPicker } from "./SubcategoryPicker";
+import { type SubcategoryName, useSubcategoryNames } from "./subcategoryNames";
+
+const CHEVRON = "M9 6l6 6-6 6";
+
+/** What the picker is open for: one entry, or every entry of a counterparty in a section. */
+type Picking = {
+  title: string;
+  detail?: ReactNode;
+  entryIds: number[];
+  current: number | undefined;
+};
+
+/** The whole payment reference and where the entry was booked, above the picker's list. */
+function EntryDetail({ entry }: { entry: BacklogEntry }) {
+  return (
+    <div className="mb-3 rounded-xl bg-secondary px-3 py-2">
+      {entryNote(entry) && <p className="break-words">{entryNote(entry)}</p>}
+      <p className="num mt-1 text-[13px] text-muted-foreground">
+        {formatDay(entry.booking_date)} · {entry.account} · {formatAmount(entry.amount)}
+      </p>
+    </div>
+  );
+}
+
+/** Confirms what is shown as suggested, without opening the picker. */
+function AcceptButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      className="rounded-full bg-primary px-2.5 py-0.5 text-[13px] font-semibold text-white"
+    >
+      Confirm
+    </button>
+  );
+}
+
+type EntryRowProps = {
+  entry: BacklogEntry;
+  inGroup: boolean;
+  names: Map<number, SubcategoryName>;
+  onPick: () => void;
+  onConfirm: (picks: EntryPick[]) => void;
+};
+
+/** One entry; inside a group its payment reference is the title, since the name is the group's. */
+function EntryRow({ entry, inGroup, names, onPick, onConfirm }: EntryRowProps) {
+  const note = entryNote(entry);
+  const shown = shownSubcategory(entry);
+  return (
+    <li
+      role="button"
+      tabIndex={0}
+      onClick={onPick}
+      onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && onPick()}
+      className="flex cursor-pointer gap-3 px-4 py-3 hover:bg-[#f1f3f6]"
+    >
+      <Dot tone={entryTone(entry)} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="line-clamp-2 font-medium break-words">
+            {inGroup ? (note ?? backlogEntryName(entry)) : backlogEntryName(entry)}
+          </span>
+          <span className={`num shrink-0 text-[18px] font-semibold ${entry.amount > 0 ? "text-positive" : ""}`}>
+            {formatAmount(entry.amount)}
+          </span>
+        </div>
+        {!inGroup && note && (
+          <p className="mt-0.5 line-clamp-2 text-[13px] break-words text-muted-foreground">{note}</p>
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="num text-[13px] text-muted-foreground">
+            {formatDay(entry.booking_date)} · {entry.account}
+          </span>
+          <SubcategoryChip subcategory={shown === undefined ? undefined : names.get(shown)} onClick={onPick} />
+          {acceptPicks([entry]).length > 0 && <AcceptButton onClick={() => onConfirm(acceptPicks([entry]))} />}
+          {entryTone(entry) === "yellow" && entry.suggestion && (
+            <span className="text-[13px] text-muted-foreground">{entry.suggestion.reason}</span>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+type GroupRowProps = {
+  group: CounterpartyGroup;
+  names: Map<number, SubcategoryName>;
+  onPickAll: () => void;
+  onPick: (entry: BacklogEntry) => void;
+  onConfirm: (picks: EntryPick[]) => void;
+};
+
+/** A counterparty's entries in a section under one line; a pick on the line sets them all. */
+function GroupRow({ group, names, onPickAll, onPick, onConfirm }: GroupRowProps) {
+  const [open, setOpen] = useState(false);
+  const shared = sharedSubcategory(group);
+  const total = group.entries.reduce((sum, entry) => sum + entry.amount, 0);
+  return (
+    <li>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && setOpen(!open)}
+        className="flex cursor-pointer gap-3 px-4 py-3 hover:bg-[#f8f9fb]"
+      >
+        <Dot tone={group.entries.every((entry) => entryTone(entry) === "green") ? "green" : "yellow"} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="truncate font-medium">{group.name}</span>
+            <span className="num shrink-0 text-[18px] font-semibold">{formatAmount(total)}</span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="num text-[13px] text-muted-foreground">{formatCount(group.entries.length)} entries</span>
+            <SubcategoryChip
+              subcategory={shared === undefined ? undefined : names.get(shared)}
+              prompt="Pick for all"
+              onClick={onPickAll}
+            />
+            {shared !== undefined && acceptPicks(group.entries).length > 0 && (
+              <AcceptButton onClick={() => onConfirm(acceptPicks(group.entries))} />
+            )}
+          </div>
+        </div>
+        <Icon
+          path={CHEVRON}
+          className={`mt-1 size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
+        />
+      </div>
+      {open && (
+        <ul className="divide-y divide-secondary bg-[#f8f9fb] pl-4">
+          {group.entries.map((entry) => (
+            <EntryRow
+              key={entry.entry_id}
+              entry={entry}
+              inGroup
+              names={names}
+              onPick={() => onPick(entry)}
+              onConfirm={onConfirm}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+type SectionListProps = {
+  title: string;
+  groups: CounterpartyGroup[];
+  openAtFirst: boolean;
+  action?: ReactNode;
+  names: Map<number, SubcategoryName>;
+  onPick: (picking: Picking) => void;
+  onConfirm: (picks: EntryPick[]) => void;
+};
+
+/** One section of the month, its groups in a card; folds away on its heading. */
+function SectionList({ title, groups, openAtFirst, action, names, onPick, onConfirm }: SectionListProps) {
+  const [open, setOpen] = useState(openAtFirst);
+  const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
+  if (count === 0) return null;
+  const pickEntry = (entry: BacklogEntry) =>
+    onPick({
+      title: backlogEntryName(entry),
+      detail: <EntryDetail entry={entry} />,
+      entryIds: [entry.entry_id],
+      current: entry.confirmed_subcategory_id ?? undefined,
+    });
+  return (
+    <section className="grid gap-2">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 font-semibold">
+          <Icon
+            path={CHEVRON}
+            className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
+          />
+          {title} · {formatCount(count)}
+        </button>
+        {action}
+      </div>
+      {open && (
+        <div className="overflow-hidden rounded-card bg-card">
+          <ul className="divide-y divide-secondary">
+            {groups.map((group) =>
+              group.entries.length === 1 ? (
+                <EntryRow
+                  onConfirm={onConfirm}
+                  key={group.entries[0].entry_id}
+                  entry={group.entries[0]}
+                  inGroup={false}
+                  names={names}
+                  onPick={() => pickEntry(group.entries[0])}
+                />
+              ) : (
+                <GroupRow
+                  onConfirm={onConfirm}
+                  key={group.entries[0].entry_id}
+                  group={group}
+                  names={names}
+                  onPickAll={() =>
+                    onPick({
+                      title: `${group.name} · ${formatCount(group.entries.length)}`,
+                      entryIds: group.entries.map((entry) => entry.entry_id),
+                      current: undefined,
+                    })
+                  }
+                  onPick={(entry) => pickEntry(entry)}
+                />
+              ),
+            )}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+type BacklogProps = {
+  months: BacklogMonth[];
+  requested: string | null;
+  onToast: (text: string) => void;
+};
+
+/** Committed entries no member has confirmed, a month at a time, by counterparty (D-054): what to
+ * check, what looks right, and what is done, which can still be changed (D-055). Picks are
+ * confirmed at once. */
+export function Backlog({ months, requested, onToast }: BacklogProps) {
+  const month = requested ?? months[0]?.month ?? null;
+  const backlog = useBacklogMonth(month);
+  const names = useSubcategoryNames();
+  const confirm = useConfirmEntries();
+  const [picking, setPicking] = useState<Picking | null>(null);
+
+  if (month === null) {
+    return (
+      <div className="grid place-items-center gap-3 py-24 text-center">
+        <div className="num text-[40px] leading-none font-bold">0</div>
+        <div className="text-muted-foreground">entries to confirm</div>
+      </div>
+    );
+  }
+  const count = months.find((m) => m.month === month)?.unconfirmed ?? 0;
+  const green = backlog.data ? greenPicks(backlog.data) : [];
+  const options = months.map((m): [string, string] => [
+    m.month,
+    `${formatMonth(m.month)} · ${formatCount(m.unconfirmed)}`,
+  ]);
+  if (!months.some((m) => m.month === month)) options.unshift([month, `${formatMonth(month)} · 0`]);
+
+  const pick = (subcategoryId: number) => {
+    if (!picking) return;
+    confirm.mutate(
+      picking.entryIds.map((entry_id) => ({
+        entry_id,
+        subcategory_id: subcategoryId,
+      })),
+    );
+    setPicking(null);
+  };
+  const confirmGreen = () =>
+    confirm.mutate(green, {
+      onSuccess: ({ confirmed }) => onToast(`${formatCount(confirmed)} confirmed`),
+    });
+  const groups = (section: Section) => (backlog.data ? sectionGroups(backlog.data, section) : []);
+
+  return (
+    <div className="grid gap-4 pb-8">
+      <div className="px-1 pt-2">
+        <div className="num text-[40px] leading-none font-bold tracking-tight">{formatCount(count)}</div>
+        <div className="mt-2 text-muted-foreground">to confirm in {formatMonth(month, true)}</div>
+      </div>
+
+      <Pills label="Month" value={month} onChange={(picked) => goTo(`#/review/backlog/${picked}`)} options={options} />
+
+      {backlog.isError && <Failed message={backlog.error.message} />}
+      {confirm.isError && <Failed message={confirm.error.message} />}
+      {backlog.data && (
+        <>
+          {count === 0 && <p className="px-1 text-muted-foreground">Nothing left to confirm this month.</p>}
+          <SectionList
+            key={`check-${month}`}
+            title="To check"
+            groups={groups("check")}
+            openAtFirst
+            names={names}
+            onPick={setPicking}
+            onConfirm={(picks) => confirm.mutate(picks)}
+          />
+          <SectionList
+            key={`green-${month}`}
+            title="Looks right"
+            groups={groups("green")}
+            openAtFirst={false}
+            names={names}
+            onPick={setPicking}
+            onConfirm={(picks) => confirm.mutate(picks)}
+            action={
+              <button
+                disabled={confirm.isPending}
+                onClick={confirmGreen}
+                className="shrink-0 rounded-full bg-primary px-4 py-1.5 font-semibold text-white disabled:opacity-40"
+              >
+                Confirm {formatCount(green.length)}
+              </button>
+            }
+          />
+          <SectionList
+            key={`done-${month}`}
+            title="Done"
+            groups={groups("done")}
+            openAtFirst={false}
+            names={names}
+            onPick={setPicking}
+            onConfirm={(picks) => confirm.mutate(picks)}
+          />
+        </>
+      )}
+
+      {picking && (
+        <SubcategoryPicker
+          title={picking.title}
+          detail={picking.detail}
+          current={picking.current}
+          onPick={pick}
+          onClose={() => setPicking(null)}
+        />
+      )}
+    </div>
+  );
+}

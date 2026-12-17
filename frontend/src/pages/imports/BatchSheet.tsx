@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { BatchSummary } from "../../api/client";
 import { Sheet } from "../../components/ui/sheet";
 import { formatCount, formatDay } from "../../format";
+import { goTo } from "../../route";
 import { BATCH_STATUS } from "./batchStatus";
 
 type BatchSheetProps = { batch: BatchSummary | null; onClose: () => void };
@@ -16,7 +17,7 @@ function Line({ label, children, className = "" }: { label: string; children: Re
   );
 }
 
-/** One batch in full. A staged one is reviewed with the CLI until the Review screen (U11). */
+/** One batch in full; a staged one opens in Review. */
 export function BatchSheet({ batch, onClose }: BatchSheetProps) {
   if (batch === null) return null;
   const status = BATCH_STATUS[batch.status];
@@ -28,9 +29,12 @@ export function BatchSheet({ batch, onClose }: BatchSheetProps) {
       onClose={onClose}
       footer={
         batch.status === "staged" && (
-          <p className="text-center text-[13px] text-muted-foreground">
-            Review with <code>our-pocket batch show {batch.batch_id}</code>
-          </p>
+          <button
+            onClick={() => goTo(`#/review/${batch.batch_id}`)}
+            className="w-full rounded-full bg-primary py-2.5 font-semibold text-white"
+          >
+            Review
+          </button>
         )
       }
     >
