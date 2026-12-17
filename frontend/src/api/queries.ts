@@ -1,5 +1,5 @@
 // One query per API read, so screens sharing data (the tab badge, the Imports page) fetch it once.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   type BatchStatus,
@@ -103,21 +103,30 @@ export function useBacklogMonth(month: string | null) {
   });
 }
 
-/** Each confirmation changes the suggestions of the rest, so the backlog is fetched again. */
+/** Suggestions are worked out from confirmations and marks: the backlog and an open batch
+ * review are fetched again, and the mutation stays pending until they are. */
+function refetchSuggestions(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["backlog"] }),
+    queryClient.invalidateQueries({ queryKey: ["batches", "review"] }),
+  ]);
+}
+
+/** Each confirmation changes the suggestions of the rest, so they are fetched again. */
 export function useConfirmEntries() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (picks: EntryPick[]) => confirmEntries(picks),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["backlog"] }),
+    onSuccess: () => refetchSuggestions(queryClient),
   });
 }
 
-/** A mark changes which entries memory suggests for, so the backlog is fetched again. */
+/** A mark changes which entries memory suggests for, so suggestions are fetched again. */
 export function useMarkMixed() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ counterpartyName, mixed }: { counterpartyName: string; mixed: boolean }) =>
       markMixed(counterpartyName, mixed),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["backlog"] }),
+    onSuccess: () => refetchSuggestions(queryClient),
   });
 }

@@ -322,9 +322,11 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
   ]);
   if (!months.some((m) => m.month === month)) options.unshift([month, `${formatMonth(month)} · 0`]);
 
+  // One pick at a time: until the month is fetched again, what is on screen may be out of date.
+  const confirmPicks = (picks: EntryPick[]) => !confirm.isPending && confirm.mutate(picks);
   const pick = (subcategoryId: number) => {
     if (!picking) return;
-    confirm.mutate(
+    confirmPicks(
       picking.entryIds.map((entry_id) => ({
         entry_id,
         subcategory_id: subcategoryId,
@@ -368,7 +370,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
             openAtFirst
             names={names}
             onPick={setPicking}
-            onConfirm={(picks) => confirm.mutate(picks)}
+            onConfirm={confirmPicks}
             onEditMixed={setEditingMixed}
           />
           <SectionList
@@ -378,7 +380,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
             openAtFirst={false}
             names={names}
             onPick={setPicking}
-            onConfirm={(picks) => confirm.mutate(picks)}
+            onConfirm={confirmPicks}
             onEditMixed={setEditingMixed}
             action={
               <button
@@ -397,7 +399,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
             openAtFirst={false}
             names={names}
             onPick={setPicking}
-            onConfirm={(picks) => confirm.mutate(picks)}
+            onConfirm={confirmPicks}
             onEditMixed={setEditingMixed}
           />
         </>

@@ -53,8 +53,8 @@ export function ReviewRowItem({ row, decisions, names, onOpen, onPick, onAccept 
           )}
           {why && <span className="text-[13px] text-muted-foreground">{why}</span>}
         </div>
-        {errors.map((flag) => (
-          <p key={flag.code} className="mt-1.5 text-[13px] text-destructive">
+        {errors.map((flag, index) => (
+          <p key={`${flag.code}-${index}`} className="mt-1.5 text-[13px] text-destructive">
             {flag.message}
           </p>
         ))}

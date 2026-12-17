@@ -19,9 +19,9 @@ export function EntrySheet({ row, onClose }: { row: ReviewRow | null; onClose: (
   if (row === null) return null;
   return (
     <Sheet title={entryName(row)} open onClose={onClose}>
-      {row.flags.map((flag) => (
+      {row.flags.map((flag, index) => (
         <p
-          key={flag.code}
+          key={`${flag.code}-${index}`}
           className={
             "mb-2 rounded-xl px-3 py-2 text-[14px] " +
             (flag.severity === "error"

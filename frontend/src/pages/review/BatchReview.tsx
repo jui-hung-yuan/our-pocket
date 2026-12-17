@@ -54,8 +54,8 @@ export function BatchReview({ batchId, staged, onDone }: BatchReviewProps) {
         <div className={`text-[18px] font-semibold ${status.className}`}>
           Batch #{batch.batch_id} · {status.text}
         </div>
-        {batch.batch_flags.map((flag) => (
-          <p key={flag.code} className="text-[14px] text-muted-foreground">
+        {batch.batch_flags.map((flag, index) => (
+          <p key={`${flag.code}-${index}`} className="text-[14px] text-muted-foreground">
             {flag.message}
           </p>
         ))}
