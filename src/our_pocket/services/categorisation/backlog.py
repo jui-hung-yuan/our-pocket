@@ -28,6 +28,8 @@ from our_pocket.services.categorisation.suggestions import SuggestionService
 
 @dataclass(frozen=True)
 class BacklogMonth:
+    """A month with unconfirmed entries, and how many."""
+
     month: str  # "2026-04"
     unconfirmed: int
 
@@ -81,6 +83,8 @@ def _month_range(month: str) -> tuple[date, date]:
 
 
 class BacklogService:
+    """Committed entries no member has confirmed, by month, and confirming or changing them."""
+
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
         self.confirmations = ConfirmationService(conn)

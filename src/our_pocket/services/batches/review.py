@@ -35,6 +35,8 @@ from our_pocket.services.categorisation.models import Entry, Suggestion
 
 @dataclass(frozen=True)
 class RowFlag:
+    """A problem import found on a row or the file: `severity` is "error" or "warning"."""
+
     severity: str
     code: str
     message: str
@@ -109,6 +111,8 @@ class ReviewRefused(ValueError):
 
 
 class ReviewService:
+    """Shows a staged batch for review and commits or rejects it, picks included (U11)."""
+
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
 

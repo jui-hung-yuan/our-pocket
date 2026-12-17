@@ -281,7 +281,7 @@ Each layer has its own Postgres schema (D-017).
 | L1 raw | `raw.raw_row`: append-only, enforced by a trigger | `BatchStore.stage` | re-parsing, audit |
 | L2 staged | `staging.staged_row`, `staging.import_flag` | `BatchStore.stage` | review (`ReviewService`, `batch show`), `commit` |
 | L3 ledger | `core.ledger_entry` (accounts also in `core`; `export_account_name` names N26 spaces) | `BatchStore.commit` | `LedgerService`, and the categorisation services |
-| Categories | `core.category`, `core.subcategory`, `core.confirmation`, `core.category_rule`; suggestions are never stored (D-051) | `CategoryService`, `ConfirmationService`, `RuleService` | `SuggestionService`, the benchmark |
+| Categories | `core.category`, `core.subcategory`, `core.confirmation`, `core.category_rule`, `core.mixed_counterparty`; suggestions are never stored (D-051) | `CategoryService`, `ConfirmationService`, `RuleService`, `MixedCounterpartyService` | `SuggestionService`, the benchmark |
 
 ## 6. Adding things
 

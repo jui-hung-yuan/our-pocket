@@ -19,6 +19,8 @@ class ImportResult:
 
 
 class ImportService:
+    """Stages an export uploaded in the app, as the CLI import does (U10)."""
+
     def __init__(self, conn: Connection) -> None:
         self.conn = conn
 

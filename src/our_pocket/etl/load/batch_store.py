@@ -30,7 +30,7 @@ class BatchError(Exception):
 
 
 class BatchNotFound(BatchError):
-    pass
+    """No batch has that id."""
 
 
 class DuplicateFile(BatchError):
