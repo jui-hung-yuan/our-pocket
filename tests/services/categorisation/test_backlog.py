@@ -1,10 +1,12 @@
 """BacklogService: confirming history a counterparty at a time. At stake: confirming two entries
 of a counterparty must turn the rest green, a pick must be blind exactly when no suggestion was
-shown (the gold set, D-050), changing a pick must not move it in or out of the gold set, and a
-refused pick must store nothing."""
+shown (the gold set, D-050), changing a pick must not move it in or out of the gold set, a
+refused pick must store nothing, and an entry must show the money that moved."""
+
+from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from our_pocket.db.schema import ledger_entry
 from our_pocket.services.categorisation import (
@@ -64,6 +66,28 @@ def test_a_month_groups_by_counterparty_biggest_first(ledger):
         g.entries[0].counterparty_name for g in backlog.groups if g.entries[0].counterparty_name
     ]
     assert len(named) == len({name.lower() for name in named})
+
+
+def test_an_entry_shows_the_money_that_moved(ledger, entry_ids, subcategory):
+    """A fee or tax line keeps its money out of `amount`; the backlog showed it as 0.00."""
+    service = BacklogService(ledger)
+    unconfirmed, unverified, confirmed, *_ = entry_ids(GROCER)
+    for entry_id in (unconfirmed, confirmed):
+        ledger.execute(
+            update(ledger_entry)
+            .where(ledger_entry.c.id == entry_id)
+            .values(amount=0, fee=Decimal("-2.50"), cash_effect=Decimal("-2.50"))
+        )
+    ledger.execute(  # cash meaning unverified: `amount` is all there is
+        update(ledger_entry)
+        .where(ledger_entry.c.id == unverified)
+        .values(amount=Decimal("-7.00"), cash_effect=None)
+    )
+    service.confirm([ConfirmationRow(confirmed, subcategory("Groceries"))])
+
+    for entry_id, expected in ((unconfirmed, "-2.50"), (unverified, "-7.00"), (confirmed, "-2.50")):
+        shown = _group(service.month(_month_of(ledger, entry_id)), GROCER).entries
+        assert next(e.amount for e in shown if e.entry_id == entry_id) == Decimal(expected)
 
 
 def test_two_confirmations_turn_the_rest_of_a_counterparty_green(ledger, entry_ids, subcategory):
