@@ -20,6 +20,7 @@ from our_pocket.services.categorisation.confirmations import (
     ConfirmationService,
 )
 from our_pocket.services.categorisation.counterparty_memory import counterparty_key
+from our_pocket.services.categorisation.mixed_counterparties import MixedCounterpartyService
 from our_pocket.services.categorisation.models import Suggestion
 from our_pocket.services.categorisation.suggestions import SuggestionService
 
@@ -51,10 +52,12 @@ class BacklogEntry:
 @dataclass(frozen=True)
 class CounterpartyGroup:
     """A month's entries of one counterparty (names matched as memory matches them), oldest
-    first. Entries without a name are a group each."""
+    first. Entries without a name are a group each. `mixed`: a member marked the counterparty
+    as paying for different things (D-056)."""
 
     name: str
     entries: tuple[BacklogEntry, ...]
+    mixed: bool = False
 
 
 @dataclass(frozen=True)
@@ -120,14 +123,16 @@ class BacklogService:
             key = counterparty_key(shown.counterparty_name) or f"entry:{shown.entry_id}"
             groups.setdefault(key, []).append(shown)
         ordered = sorted(groups.items(), key=lambda item: -len(item[1]))
+        mixed = MixedCounterpartyService(self.conn).keys()
         return MonthBacklog(
             month,
             tuple(
                 CounterpartyGroup(
                     grouped[0].counterparty_name or grouped[0].description or "No counterparty",
                     tuple(grouped),
+                    mixed=key in mixed,
                 )
-                for _, grouped in ordered
+                for key, grouped in ordered
             ),
         )
 

@@ -103,3 +103,12 @@ export function fetchBacklogMonth(month: string): Promise<MonthBacklog> {
 export function confirmEntries(picks: EntryPick[]): Promise<{ confirmed: number }> {
   return postJson("/api/backlog/confirm", { picks });
 }
+
+/** Mark a counterparty mixed, or take the mark off (D-056). */
+export function markMixed(counterpartyName: string, mixed: boolean): Promise<void> {
+  return send("/api/counterparties/mixed", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ counterparty_name: counterpartyName, mixed }),
+  });
+}

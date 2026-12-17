@@ -33,6 +33,7 @@ const confirmedAs = (entry_id: number, subcategory_id: number): BacklogEntry => 
 
 const group = (...entries: BacklogEntry[]): CounterpartyGroup => ({
   name: "Example Market",
+  mixed: false,
   entries,
 });
 

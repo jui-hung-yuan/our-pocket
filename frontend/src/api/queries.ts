@@ -17,6 +17,7 @@ import {
   fetchNetWorthByAccount,
   fetchPositions,
   importFile,
+  markMixed,
   rejectBatch,
 } from "./client";
 
@@ -107,6 +108,16 @@ export function useConfirmEntries() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (picks: EntryPick[]) => confirmEntries(picks),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["backlog"] }),
+  });
+}
+
+/** A mark changes which entries memory suggests for, so the backlog is fetched again. */
+export function useMarkMixed() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ counterpartyName, mixed }: { counterpartyName: string; mixed: boolean }) =>
+      markMixed(counterpartyName, mixed),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["backlog"] }),
   });
 }

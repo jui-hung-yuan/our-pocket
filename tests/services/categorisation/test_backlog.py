@@ -12,6 +12,7 @@ from our_pocket.services.categorisation import (
     ConfirmationRefused,
     ConfirmationRow,
     ConfirmationService,
+    MixedCounterpartyService,
 )
 from our_pocket.services.categorisation import backlog as backlog_module
 
@@ -142,6 +143,33 @@ def test_a_changed_pick_keeps_how_it_was_stored(ledger, entry_ids, subcategory):
         c.entry_id: (c.subcategory_id, c.blind) for c in ConfirmationService(ledger).confirmed()
     }
     assert stored == {first: (delivery, True), second: (delivery, False)}
+
+
+def test_a_counterparty_marked_mixed_is_never_green_until_unmarked(ledger, entry_ids, subcategory):
+    service = BacklogService(ledger)
+    first, second, *rest = entry_ids(GROCER)
+    groceries = subcategory("Groceries")
+    service.confirm([ConfirmationRow(first, groceries), ConfirmationRow(second, groceries)])
+    later = _month_of(ledger, rest[-1])
+
+    MixedCounterpartyService(ledger).mark(f"  {GROCER.upper()} ", mixed=True)  # any spelling
+    group = _group(service.month(later), GROCER)
+    assert group.mixed
+    assert all(entry.suggestion is None for entry in group.entries)
+
+    MixedCounterpartyService(ledger).mark(GROCER, mixed=False)
+    group = _group(service.month(later), GROCER)
+    assert not group.mixed
+    assert all(entry.suggestion.confidence == "high" for entry in group.entries)
+
+
+def test_marking_mixed_twice_is_one_mark_and_needs_a_name(ledger):
+    mixed = MixedCounterpartyService(ledger)
+    mixed.mark(GROCER, mixed=True)
+    mixed.mark(GROCER, mixed=True)
+    assert mixed.keys() == {GROCER.lower()}
+    with pytest.raises(ValueError):
+        mixed.mark("  ", mixed=True)
 
 
 def test_one_bad_pick_confirms_nothing(ledger, entry_ids, subcategory):

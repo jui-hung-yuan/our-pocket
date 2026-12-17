@@ -48,6 +48,7 @@ def test_tables_live_in_their_layer_schema(conn):
         "subcategory": "core",
         "confirmation": "core",
         "category_rule": "core",
+        "mixed_counterparty": "core",
         "import_batch": "staging",
         "staged_row": "staging",
         "import_flag": "staging",

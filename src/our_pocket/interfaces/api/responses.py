@@ -206,6 +206,7 @@ class CounterpartyGroupResponse(BaseModel):
 
     name: str
     entries: list[BacklogEntryResponse]
+    mixed: bool
 
 
 class MonthBacklogResponse(BaseModel):
@@ -226,3 +227,8 @@ class ConfirmRequest(BaseModel):
 
 class ConfirmResponse(BaseModel):
     confirmed: int
+
+
+class MixedRequest(BaseModel):
+    counterparty_name: str
+    mixed: bool

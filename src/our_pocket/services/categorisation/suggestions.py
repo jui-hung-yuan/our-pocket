@@ -16,6 +16,7 @@ from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES, sugg
 from our_pocket.services.categorisation.confirmations import ConfirmationService
 from our_pocket.services.categorisation.counterparty_memory import CounterpartyMemory
 from our_pocket.services.categorisation.entry_words import words
+from our_pocket.services.categorisation.mixed_counterparties import MixedCounterpartyService
 from our_pocket.services.categorisation.models import ConfirmedEntry, Entry, Rule, Suggestion
 
 
@@ -51,8 +52,11 @@ class SuggestionService:
         memory = CounterpartyMemory.learn(confirmed)
         rules = accepted_rules(self.conn, confirmed)
         type_subcategories = self.type_subcategories()
+        mixed = MixedCounterpartyService(self.conn, self.household_name).keys()
         return {
-            entry.entry_id: suggest(entry, rules, memory, type_subcategories=type_subcategories)
+            entry.entry_id: suggest(
+                entry, rules, memory, type_subcategories=type_subcategories, mixed=mixed
+            )
             for entry in entries
         }
 

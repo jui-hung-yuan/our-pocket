@@ -66,8 +66,9 @@ class CounterpartyMemory:
             return Suggestion(subcategory_id, "memory", "high", reason)
         return Suggestion(subcategory_id, "memory", "low", reason)
 
-    def is_intermediary(self, counterparty_name: str | None) -> bool:
-        """Stands for many merchants (PayPal): confirmed 2+ times, and memory is low."""
+    def looks_mixed(self, counterparty_name: str | None) -> bool:
+        """Confirmed 2+ times in different subcategories, so memory is low: a counterparty a
+        member would likely mark mixed (PayPal)."""
         seen = self._counts.get(counterparty_key(counterparty_name))
         if seen is None or seen.subcategories.total() < HIGH_AT_LEAST:
             return False

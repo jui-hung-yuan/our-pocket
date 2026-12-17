@@ -701,4 +701,20 @@ reference above the list.
 section for suggested and confirmed (hides which a member decided); a changed pick stored
 blind or not by today's screen (would move a pick in or out of the gold set, D-050).
 **Why:** the work comes first and green is one tap; a wrong pick is fixed where it was made;
-for an intermediary (PayPal) the reference is the only clue to what the entry was.
+for a mixed counterparty (PayPal) the reference is the only clue to what the entry was.
+
+### D-056: A member marks a counterparty mixed; its entries are never green
+*2026-12-16*
+
+**Chose:** a switch, "Mixed", in the picker of any entry or group with a counterparty name. A
+mixed counterparty gets no suggestion from memory and none above middle from a rule, so its
+entries stay in To check; its group has no pick for all and starts open. Marks are stored in
+`core.mixed_counterparty` per household, by the name as memory matches it (a counterparty has
+no row of its own; the bank sets the name, so no member can change it). "Intermediary" is
+renamed "mixed"; `looks_mixed` is the old detection (2+ picks that disagree).
+**Over:** detecting it from disagreeing picks alone (two PayPal picks the same way already turn
+every PayPal entry green); a list of known providers (misses a person who pays for others);
+grouping by the merchant parsed from the reference (each provider writes it differently; the
+LLM reads the reference later).
+**Why:** one tap stops wrong greens from spreading through years of history, and the switch
+is where the entry is looked at.

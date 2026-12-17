@@ -6,14 +6,15 @@ import { Sheet } from "../../components/ui/sheet";
 type PickerProps = {
   title: string;
   detail?: ReactNode;
+  footer?: ReactNode;
   current: number | undefined;
   onPick: (subcategoryId: number) => void;
   onClose: () => void;
 };
 
 /** One choice per entry: a subcategory, its category following (D-041). `detail` is shown above
- * the list, e.g. the entry's whole payment reference. */
-export function SubcategoryPicker({ title, detail, current, onPick, onClose }: PickerProps) {
+ * the list, e.g. the entry's whole payment reference; `footer` below it. */
+export function SubcategoryPicker({ title, detail, footer, current, onPick, onClose }: PickerProps) {
   const categories = useCategories();
   const [query, setQuery] = useState("");
   const words = query.trim().toLowerCase();
@@ -27,7 +28,7 @@ export function SubcategoryPicker({ title, detail, current, onPick, onClose }: P
     .filter((category) => category.subcategories.length > 0);
 
   return (
-    <Sheet title={title} open onClose={onClose}>
+    <Sheet title={title} open onClose={onClose} footer={footer}>
       {detail}
       <input
         autoFocus

@@ -8,6 +8,7 @@ from our_pocket.interfaces.api.routes import (
     backlog,
     batches,
     categories,
+    counterparties,
     ledger,
 )
 from our_pocket.services import AccountNotFound, MissingBuys
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
         backlog.router,
         batches.router,
         categories.router,
+        counterparties.router,
         ledger.router,
     ):
         app.include_router(router, prefix="/api")

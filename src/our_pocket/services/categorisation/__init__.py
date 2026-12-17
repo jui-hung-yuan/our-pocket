@@ -18,6 +18,7 @@ from our_pocket.services.categorisation.confirmations import (
     ConfirmationService,
     UnconfirmedEntry,
 )
+from our_pocket.services.categorisation.mixed_counterparties import MixedCounterpartyService
 from our_pocket.services.categorisation.rules import RuleNotProposed, RuleService
 from our_pocket.services.categorisation.suggestions import SuggestionService
 
@@ -29,6 +30,7 @@ __all__ = [
     "ConfirmationRow",
     "ConfirmationService",
     "CounterpartyGroup",
+    "MixedCounterpartyService",
     "MonthBacklog",
     "RuleNotProposed",
     "RuleService",

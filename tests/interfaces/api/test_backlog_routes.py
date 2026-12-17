@@ -53,3 +53,18 @@ def test_a_bad_month_or_pick_is_422(client, conn, committed):
     )
     assert refused.status_code == 422
     assert "no such entry" in refused.json()["detail"]
+
+
+def test_marking_mixed_shows_on_the_group(client, committed):
+    month = client.get("/api/backlog/months").json()[0]["month"]
+    name = client.get(f"/api/backlog/months/{month}").json()["groups"][0]["name"]
+
+    marked = client.put(
+        "/api/counterparties/mixed", json={"counterparty_name": name, "mixed": True}
+    )
+
+    assert marked.status_code == 204
+    groups = client.get(f"/api/backlog/months/{month}").json()["groups"]
+    assert next(g for g in groups if g["name"] == name)["mixed"]
+    empty = {"counterparty_name": " ", "mixed": True}
+    assert client.put("/api/counterparties/mixed", json=empty).status_code == 422

@@ -19,7 +19,7 @@ from our_pocket.services import (
     ReviewService,
 )
 from our_pocket.services.categories import CategoryService
-from our_pocket.services.categorisation import BacklogService
+from our_pocket.services.categorisation import BacklogService, MixedCounterpartyService
 
 
 @cache
@@ -57,6 +57,12 @@ def get_category_service(
     conn: Annotated[Connection, Depends(get_connection)],
 ) -> CategoryService:
     return CategoryService(conn)
+
+
+def get_mixed_counterparty_service(
+    conn: Annotated[Connection, Depends(get_connection)],
+) -> MixedCounterpartyService:
+    return MixedCounterpartyService(conn)
 
 
 def get_backlog_service(

@@ -32,7 +32,7 @@ def test_nine_of_ten_is_proposed_with_both_counts(confirmed):
     assert propose_rules(entries) == [RuleProposal("frischmarkt", GROCERIES, 9, 10)]
 
 
-def test_intermediary_word_never_proposed_but_reference_word_is(confirmed):
+def test_mixed_counterparty_word_never_proposed_but_reference_word_is(confirmed):
     entries = [
         confirmed("PayPal Europe", subcategory, description=f"{merchant} purchase")
         for subcategory, merchant in [(INTERNET, "vodafone")] * 5 + [(DELIVERY, "lieferdienst")] * 5

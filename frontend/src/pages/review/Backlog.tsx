@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 
 import type { BacklogEntry, BacklogMonth, CounterpartyGroup, EntryPick } from "../../api/client";
-import { useBacklogMonth, useConfirmEntries } from "../../api/queries";
+import { useBacklogMonth, useConfirmEntries, useMarkMixed } from "../../api/queries";
 import { Dot } from "../../components/Dot";
 import { Failed } from "../../components/Feedback";
 import { Icon } from "../../components/Icon";
@@ -25,13 +25,35 @@ import { type SubcategoryName, useSubcategoryNames } from "./subcategoryNames";
 
 const CHEVRON = "M9 6l6 6-6 6";
 
-/** What the picker is open for: one entry, or every entry of a counterparty in a section. */
+/** What the picker is open for: one entry, or every entry of a counterparty in a section; the
+ * counterparty, when it has a name, can be marked mixed from there. */
 type Picking = {
   title: string;
   detail?: ReactNode;
   entryIds: number[];
   current: number | undefined;
+  counterpartyName: string | null;
+  mixed: boolean;
 };
+
+/** Marks the counterparty as paying for different things, so each entry is picked (D-056). */
+function MixedSwitch({ mixed, onChange }: { mixed: boolean; onChange: (mixed: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-secondary px-3 py-2">
+      <span>
+        <span className="font-medium">Mixed</span>
+        <span className="block text-[13px] text-muted-foreground">Pays for different things: pick each entry</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={mixed}
+        onChange={(event) => onChange(event.target.checked)}
+        className="size-5 shrink-0 accent-[var(--primary)]"
+      />
+    </label>
+  );
+}
 
 /** The whole payment reference and where the entry was booked, above the picker's list. */
 function EntryDetail({ entry }: { entry: BacklogEntry }) {
@@ -116,9 +138,10 @@ type GroupRowProps = {
   onConfirm: (picks: EntryPick[]) => void;
 };
 
-/** A counterparty's entries in a section under one line; a pick on the line sets them all. */
+/** A counterparty's entries in a section under one line; a pick on the line sets them all. A
+ * mixed counterparty has no pick for all, and starts open. */
 function GroupRow({ group, names, onPickAll, onPick, onConfirm }: GroupRowProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(group.mixed);
   const shared = sharedSubcategory(group);
   const total = group.entries.reduce((sum, entry) => sum + entry.amount, 0);
   return (
@@ -139,13 +162,19 @@ function GroupRow({ group, names, onPickAll, onPick, onConfirm }: GroupRowProps)
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="num text-[13px] text-muted-foreground">{formatCount(group.entries.length)} entries</span>
-            <SubcategoryChip
-              subcategory={shared === undefined ? undefined : names.get(shared)}
-              prompt="Pick for all"
-              onClick={onPickAll}
-            />
-            {shared !== undefined && acceptPicks(group.entries).length > 0 && (
-              <AcceptButton onClick={() => onConfirm(acceptPicks(group.entries))} />
+            {group.mixed ? (
+              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-medium">Mixed · pick each</span>
+            ) : (
+              <>
+                <SubcategoryChip
+                  subcategory={shared === undefined ? undefined : names.get(shared)}
+                  prompt="Pick for all"
+                  onClick={onPickAll}
+                />
+                {shared !== undefined && acceptPicks(group.entries).length > 0 && (
+                  <AcceptButton onClick={() => onConfirm(acceptPicks(group.entries))} />
+                )}
+              </>
             )}
           </div>
         </div>
@@ -187,12 +216,14 @@ function SectionList({ title, groups, openAtFirst, action, names, onPick, onConf
   const [open, setOpen] = useState(openAtFirst);
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
   if (count === 0) return null;
-  const pickEntry = (entry: BacklogEntry) =>
+  const pickEntry = (entry: BacklogEntry, mixed: boolean) =>
     onPick({
       title: backlogEntryName(entry),
       detail: <EntryDetail entry={entry} />,
       entryIds: [entry.entry_id],
       current: entry.confirmed_subcategory_id ?? undefined,
+      counterpartyName: entry.counterparty_name,
+      mixed,
     });
   return (
     <section className="grid gap-2">
@@ -217,12 +248,12 @@ function SectionList({ title, groups, openAtFirst, action, names, onPick, onConf
                   entry={group.entries[0]}
                   inGroup={false}
                   names={names}
-                  onPick={() => pickEntry(group.entries[0])}
+                  onPick={() => pickEntry(group.entries[0], group.mixed)}
                 />
               ) : (
                 <GroupRow
                   onConfirm={onConfirm}
-                  key={group.entries[0].entry_id}
+                  key={`${group.entries[0].entry_id}-${group.mixed}`}
                   group={group}
                   names={names}
                   onPickAll={() =>
@@ -230,9 +261,11 @@ function SectionList({ title, groups, openAtFirst, action, names, onPick, onConf
                       title: `${group.name} · ${formatCount(group.entries.length)}`,
                       entryIds: group.entries.map((entry) => entry.entry_id),
                       current: undefined,
+                      counterpartyName: group.entries[0].counterparty_name,
+                      mixed: group.mixed,
                     })
                   }
-                  onPick={(entry) => pickEntry(entry)}
+                  onPick={(entry) => pickEntry(entry, group.mixed)}
                 />
               ),
             )}
@@ -251,12 +284,13 @@ type BacklogProps = {
 
 /** Committed entries no member has confirmed, a month at a time, by counterparty (D-054): what to
  * check, what looks right, and what is done, which can still be changed (D-055). Picks are
- * confirmed at once. */
+ * confirmed at once; a counterparty can be marked mixed from the picker (D-056). */
 export function Backlog({ months, requested, onToast }: BacklogProps) {
   const month = requested ?? months[0]?.month ?? null;
   const backlog = useBacklogMonth(month);
   const names = useSubcategoryNames();
   const confirm = useConfirmEntries();
+  const markMixed = useMarkMixed();
   const [picking, setPicking] = useState<Picking | null>(null);
 
   if (month === null) {
@@ -285,6 +319,13 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
     );
     setPicking(null);
   };
+  const mark = (counterpartyName: string, mixed: boolean) => {
+    markMixed.mutate(
+      { counterpartyName, mixed },
+      { onSuccess: () => onToast(mixed ? `${counterpartyName}: mixed` : `${counterpartyName}: not mixed`) },
+    );
+    setPicking(null);
+  };
   const confirmGreen = () =>
     confirm.mutate(green, {
       onSuccess: ({ confirmed }) => onToast(`${formatCount(confirmed)} confirmed`),
@@ -302,6 +343,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
 
       {backlog.isError && <Failed message={backlog.error.message} />}
       {confirm.isError && <Failed message={confirm.error.message} />}
+      {markMixed.isError && <Failed message={markMixed.error.message} />}
       {backlog.data && (
         <>
           {count === 0 && <p className="px-1 text-muted-foreground">Nothing left to confirm this month.</p>}
@@ -348,6 +390,11 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
         <SubcategoryPicker
           title={picking.title}
           detail={picking.detail}
+          footer={
+            picking.counterpartyName && (
+              <MixedSwitch mixed={picking.mixed} onChange={(mixed) => mark(picking.counterpartyName!, mixed)} />
+            )
+          }
           current={picking.current}
           onPick={pick}
           onClose={() => setPicking(null)}

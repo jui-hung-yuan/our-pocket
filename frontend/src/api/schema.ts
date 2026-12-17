@@ -212,6 +212,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparties/mixed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark Mixed
+         * @description Mark a counterparty mixed, or take the mark off (D-056). 422 for an empty name or before
+         *     the categories are seeded.
+         */
+        put: operations["mark_mixed_api_counterparties_mixed_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ledger/month-ends": {
         parameters: {
             query?: never;
@@ -433,6 +454,8 @@ export interface components {
         CounterpartyGroupResponse: {
             /** Entries */
             entries: components["schemas"]["BacklogEntryResponse"][];
+            /** Mixed */
+            mixed: boolean;
             /** Name */
             name: string;
         };
@@ -480,6 +503,13 @@ export interface components {
          * @enum {string}
          */
         Institution: "n26" | "trade_republic";
+        /** MixedRequest */
+        MixedRequest: {
+            /** Counterparty Name */
+            counterparty_name: string;
+            /** Mixed */
+            mixed: boolean;
+        };
         /** MonthBacklogResponse */
         MonthBacklogResponse: {
             /** Groups */
@@ -904,6 +934,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryResponse"][];
+                };
+            };
+        };
+    };
+    mark_mixed_api_counterparties_mixed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
