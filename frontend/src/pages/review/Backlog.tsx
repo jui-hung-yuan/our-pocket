@@ -6,6 +6,7 @@ import { Dot } from "../../components/Dot";
 import { Failed } from "../../components/Feedback";
 import { Icon } from "../../components/Icon";
 import { Pills } from "../../components/Pills";
+import { Sheet } from "../../components/ui/sheet";
 import { formatAmount, formatCount, formatDay, formatMonth } from "../../format";
 import { goTo } from "../../route";
 import {
@@ -136,11 +137,12 @@ type GroupRowProps = {
   onPickAll: () => void;
   onPick: (entry: BacklogEntry) => void;
   onConfirm: (picks: EntryPick[]) => void;
+  onEditMixed: () => void;
 };
 
 /** A counterparty's entries in a section under one line; a pick on the line sets them all. A
- * mixed counterparty has no pick for all, and starts open. */
-function GroupRow({ group, names, onPickAll, onPick, onConfirm }: GroupRowProps) {
+ * mixed counterparty has no pick for all, and starts open; its label opens the Mixed switch. */
+function GroupRow({ group, names, onPickAll, onPick, onConfirm, onEditMixed }: GroupRowProps) {
   const [open, setOpen] = useState(group.mixed);
   const shared = sharedSubcategory(group);
   const total = group.entries.reduce((sum, entry) => sum + entry.amount, 0);
@@ -163,7 +165,15 @@ function GroupRow({ group, names, onPickAll, onPick, onConfirm }: GroupRowProps)
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="num text-[13px] text-muted-foreground">{formatCount(group.entries.length)} entries</span>
             {group.mixed ? (
-              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-medium">Mixed · pick each</span>
+              <button
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onEditMixed();
+                }}
+                className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-medium"
+              >
+                Mixed · pick each
+              </button>
             ) : (
               <>
                 <SubcategoryChip
@@ -209,10 +219,11 @@ type SectionListProps = {
   names: Map<number, SubcategoryName>;
   onPick: (picking: Picking) => void;
   onConfirm: (picks: EntryPick[]) => void;
+  onEditMixed: (counterpartyName: string) => void;
 };
 
 /** One section of the month, its groups in a card; folds away on its heading. */
-function SectionList({ title, groups, openAtFirst, action, names, onPick, onConfirm }: SectionListProps) {
+function SectionList({ title, groups, openAtFirst, action, names, onPick, onConfirm, onEditMixed }: SectionListProps) {
   const [open, setOpen] = useState(openAtFirst);
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
   if (count === 0) return null;
@@ -266,6 +277,7 @@ function SectionList({ title, groups, openAtFirst, action, names, onPick, onConf
                     })
                   }
                   onPick={(entry) => pickEntry(entry, group.mixed)}
+                  onEditMixed={() => onEditMixed(group.entries[0].counterparty_name ?? group.name)}
                 />
               ),
             )}
@@ -292,6 +304,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
   const confirm = useConfirmEntries();
   const markMixed = useMarkMixed();
   const [picking, setPicking] = useState<Picking | null>(null);
+  const [editingMixed, setEditingMixed] = useState<string | null>(null);
 
   if (month === null) {
     return (
@@ -325,6 +338,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
       { onSuccess: () => onToast(mixed ? `${counterpartyName}: mixed` : `${counterpartyName}: not mixed`) },
     );
     setPicking(null);
+    setEditingMixed(null);
   };
   const confirmGreen = () =>
     confirm.mutate(green, {
@@ -355,6 +369,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
             names={names}
             onPick={setPicking}
             onConfirm={(picks) => confirm.mutate(picks)}
+            onEditMixed={setEditingMixed}
           />
           <SectionList
             key={`green-${month}`}
@@ -364,6 +379,7 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
             names={names}
             onPick={setPicking}
             onConfirm={(picks) => confirm.mutate(picks)}
+            onEditMixed={setEditingMixed}
             action={
               <button
                 disabled={confirm.isPending}
@@ -382,8 +398,15 @@ export function Backlog({ months, requested, onToast }: BacklogProps) {
             names={names}
             onPick={setPicking}
             onConfirm={(picks) => confirm.mutate(picks)}
+            onEditMixed={setEditingMixed}
           />
         </>
+      )}
+
+      {editingMixed && (
+        <Sheet title={editingMixed} open onClose={() => setEditingMixed(null)}>
+          <MixedSwitch mixed onChange={(mixed) => mark(editingMixed, mixed)} />
+        </Sheet>
       )}
 
       {picking && (

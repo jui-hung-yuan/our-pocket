@@ -708,7 +708,8 @@ for a mixed counterparty (PayPal) the reference is the only clue to what the ent
 
 **Chose:** a switch, "Mixed", in the picker of any entry or group with a counterparty name. A
 mixed counterparty gets no suggestion from memory and none above middle from a rule, so its
-entries stay in To check; its group has no pick for all and starts open. Marks are stored in
+entries stay in To check; its group has no pick for all, starts open, and its "Mixed" label
+opens the switch, so a mark set by mistake is one tap to undo. Marks are stored in
 `core.mixed_counterparty` per household, by the name as memory matches it (a counterparty has
 no row of its own; the bank sets the name, so no member can change it). "Intermediary" is
 renamed "mixed"; `looks_mixed` is the old detection (2+ picks that disagree).
