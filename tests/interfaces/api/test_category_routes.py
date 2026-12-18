@@ -63,10 +63,9 @@ def test_refusals_are_named(client, seeded):
         409,
         "'Rent' is already a subcategory, in Housing",
     )
-    assert (
-        client.patch(f"/api/categories/{food['category_id']}", json={"name": "  "}).status_code
-        == 422
-    )
+    for blank in ("  ", "\x1c"):
+        renamed = client.patch(f"/api/categories/{food['category_id']}", json={"name": blank})
+        assert renamed.status_code == 422
     buy = _find(client, "Buy")["subcategory_id"]
     assert client.delete(f"/api/subcategories/{buy}").status_code == 422
     assert client.delete(f"/api/categories/{food['category_id']}").status_code == 422

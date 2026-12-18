@@ -45,15 +45,15 @@ class CategoryNode:
 
 
 class SubcategoryNotFound(LookupError):
-    pass
+    """No subcategory by that name or id in the household."""
 
 
 class CategoryNotFound(LookupError):
-    pass
+    """No category by that id in the household."""
 
 
 class HouseholdNotFound(LookupError):
-    pass
+    """No household by that name."""
 
 
 class NameTaken(ValueError):
@@ -61,8 +61,8 @@ class NameTaken(ValueError):
 
 
 class EditRefused(ValueError):
-    """An edit that would lose something: a category's subcategories, or the subcategory an
-    entry type is set to."""
+    """An edit that would lose something, a category's subcategories or the subcategory an
+    entry type is set to, or a name with nothing in it."""
 
 
 class CategoryService:
@@ -245,7 +245,7 @@ class CategoryService:
         self, name: str, *, in_spending: bool = True, household_name: str = DEFAULT_HOUSEHOLD
     ) -> int:
         """Add an empty category after the others; returns its id. NameTaken when the household
-        has a category of that name; ValueError for a blank name."""
+        has a category of that name; EditRefused for a blank name."""
         household_id = self.household_id(household_name)
         clean = self._free_category_name(household_id, name)
         last: int | None = self.conn.execute(
@@ -263,32 +263,46 @@ class CategoryService:
         ).scalar_one()
         return created
 
-    def rename_category(self, category_id: int, name: str) -> None:
+    def rename_category(
+        self, category_id: int, name: str, household_name: str = DEFAULT_HOUSEHOLD
+    ) -> None:
         """Rename a category; its subcategories and their entries are left as they are.
         NameTaken when another category has the name."""
-        household_id = self._category_household(category_id)
+        household_id = self.household_id(household_name)
+        self._ensure_category(household_id, category_id)
         clean = self._free_category_name(household_id, name, keep=category_id)
         self.conn.execute(update(category).where(category.c.id == category_id).values(name=clean))
 
-    def remove_category(self, category_id: int, *, move_to: int | None = None) -> None:
+    def remove_category(
+        self,
+        category_id: int,
+        *,
+        move_to: int | None = None,
+        household_name: str = DEFAULT_HOUSEHOLD,
+    ) -> None:
         """Remove a category. Its subcategories, with their entries, move to the end of
         category `move_to`; without one, EditRefused unless it has none."""
-        household_id = self._category_household(category_id)
+        household_id = self.household_id(household_name)
+        self._ensure_category(household_id, category_id)
         children = self._children(category_id)
         if children:
             if move_to is None:
                 raise EditRefused("pick a category for its subcategories")
-            if move_to == category_id or self._category_household(move_to) != household_id:
+            if move_to == category_id:
                 raise EditRefused("its subcategories can't move into the category removed")
+            self._ensure_category(household_id, move_to)
             self._place(move_to, self._children(move_to) + children)
         self.conn.execute(delete(category).where(category.c.id == category_id))
 
     # ---------------------------------------------------------------- subcategories
 
-    def add_subcategory(self, category_id: int, name: str) -> int:
+    def add_subcategory(
+        self, category_id: int, name: str, household_name: str = DEFAULT_HOUSEHOLD
+    ) -> int:
         """Add a subcategory at the end of a category; returns its id. NameTaken when any
         subcategory of the household has the name, since a name is found alone (D-052)."""
-        household_id = self._category_household(category_id)
+        household_id = self.household_id(household_name)
+        self._ensure_category(household_id, category_id)
         clean = self._free_subcategory_name(household_id, name)
         created: int = self.conn.execute(
             insert(subcategory)
@@ -302,44 +316,60 @@ class CategoryService:
         ).scalar_one()
         return created
 
-    def rename_subcategory(self, subcategory_id: int, name: str) -> None:
+    def rename_subcategory(
+        self, subcategory_id: int, name: str, household_name: str = DEFAULT_HOUSEHOLD
+    ) -> None:
         """Rename a subcategory. Confirmations, rules and entry types keep it, being keyed by
         id. NameTaken when another subcategory has the name."""
-        household_id, _ = self._subcategory_place(subcategory_id)
+        household_id = self.household_id(household_name)
+        self._category_of(household_id, subcategory_id)
         clean = self._free_subcategory_name(household_id, name, keep=subcategory_id)
         self.conn.execute(
             update(subcategory).where(subcategory.c.id == subcategory_id).values(name=clean)
         )
 
     def move_subcategory(
-        self, subcategory_id: int, category_id: int, *, before: int | None = None
+        self,
+        subcategory_id: int,
+        category_id: int,
+        *,
+        before: int | None = None,
+        household_name: str = DEFAULT_HOUSEHOLD,
     ) -> None:
         """Move a subcategory into a category, its own or another, just before subcategory
         `before`, or last when `before` is None or not in that category. Its entries go with
         it, so their category follows (D-041)."""
-        household_id, from_category = self._subcategory_place(subcategory_id)
-        if self._category_household(category_id) != household_id:
-            raise CategoryNotFound(f"no category {category_id}")
+        household_id = self.household_id(household_name)
+        from_category = self._category_of(household_id, subcategory_id)
+        self._ensure_category(household_id, category_id)
         rest = [i for i in self._children(category_id) if i != subcategory_id]
         at = rest.index(before) if before in rest else len(rest)
         self._place(category_id, [*rest[:at], subcategory_id, *rest[at:]])
         if from_category != category_id:
             self._place(from_category, self._children(from_category))
 
-    def remove_subcategory(self, subcategory_id: int, *, move_to: int | None = None) -> None:
+    def remove_subcategory(
+        self,
+        subcategory_id: int,
+        *,
+        move_to: int | None = None,
+        household_name: str = DEFAULT_HOUSEHOLD,
+    ) -> None:
         """Remove a subcategory. With `move_to` (a merge) its confirmations, each keeping its
         blind flag, its rules and its entry types move to that subcategory. Without, its
         entries become uncategorised: their confirmations and its rules are deleted (U17). An
         entry type set to it needs a `move_to`, else EditRefused."""
-        household_id, from_category = self._subcategory_place(subcategory_id)
+        household_id = self.household_id(household_name)
+        from_category = self._category_of(household_id, subcategory_id)
         if move_to is None:
             if self._entry_types(subcategory_id):
                 raise EditRefused("entry types are set to it: pick a subcategory for them")
             for table in (confirmation, category_rule):
                 self.conn.execute(delete(table).where(table.c.subcategory_id == subcategory_id))
         else:
-            if move_to == subcategory_id or self._subcategory_place(move_to)[0] != household_id:
+            if move_to == subcategory_id:
                 raise EditRefused("a subcategory can't merge into itself")
+            self._category_of(household_id, move_to)
             for table in (confirmation, category_rule, type_subcategory):
                 self.conn.execute(
                     update(table)
@@ -351,24 +381,28 @@ class CategoryService:
 
     # ---------------------------------------------------------------- helpers
 
-    def _category_household(self, category_id: int) -> int:
-        found: int | None = self.conn.execute(
-            select(category.c.household_id).where(category.c.id == category_id)
+    def _ensure_category(self, household_id: int, category_id: int) -> None:
+        """CategoryNotFound unless the category is the household's: an id from another
+        household is treated as unknown."""
+        found = self.conn.execute(
+            select(category.c.id).where(
+                category.c.id == category_id, category.c.household_id == household_id
+            )
         ).scalar_one_or_none()
         if found is None:
             raise CategoryNotFound(f"no category {category_id}")
-        return found
 
-    def _subcategory_place(self, subcategory_id: int) -> tuple[int, int]:
-        """The household and category of a subcategory."""
-        found = self.conn.execute(
-            select(subcategory.c.household_id, subcategory.c.category_id).where(
-                subcategory.c.id == subcategory_id
+    def _category_of(self, household_id: int, subcategory_id: int) -> int:
+        """The category of one of the household's subcategories; SubcategoryNotFound for an
+        id that isn't the household's."""
+        found: int | None = self.conn.execute(
+            select(subcategory.c.category_id).where(
+                subcategory.c.id == subcategory_id, subcategory.c.household_id == household_id
             )
-        ).one_or_none()
+        ).scalar_one_or_none()
         if found is None:
             raise SubcategoryNotFound(f"no subcategory {subcategory_id}")
-        return found.household_id, found.category_id
+        return found
 
     def _children(self, category_id: int) -> list[int]:
         return list(
@@ -423,8 +457,8 @@ class CategoryService:
 
 
 def _tidy(name: str) -> str:
-    """A typed name with its spaces collapsed; ValueError when nothing is left."""
+    """A typed name with its spaces collapsed; EditRefused when nothing is left."""
     tidy = " ".join(name.split())
     if not tidy:
-        raise ValueError("a name can't be empty")
+        raise EditRefused("a name can't be empty")
     return tidy

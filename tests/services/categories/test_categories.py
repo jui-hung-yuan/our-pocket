@@ -7,6 +7,7 @@ from sqlalchemy import select
 from our_pocket.db.schema import ledger_entry
 from our_pocket.services.categories import (
     STARTER_LIST,
+    CategoryNotFound,
     CategoryService,
     EditRefused,
     HouseholdNotFound,
@@ -181,8 +182,9 @@ def test_a_subcategory_name_is_taken_in_every_category(ledger, subcategory):
         categories.add_subcategory(pets, "  Groceries ")
     with pytest.raises(NameTaken):
         categories.rename_subcategory(subcategory("Delivery"), "Groceries")
-    with pytest.raises(ValueError, match="empty"):
-        categories.add_subcategory(pets, "   ")
+    for blank in ("   ", "\x1c"):
+        with pytest.raises(EditRefused, match="empty"):
+            categories.add_subcategory(pets, blank)
     categories.rename_subcategory(subcategory("Delivery"), "Delivery")
 
 
@@ -246,3 +248,29 @@ def _category_id(categories: CategoryService, name: str) -> int:
 def _names(categories: CategoryService, category_name: str) -> list[str]:
     [node] = [node for node in categories.tree() if node.name == category_name]
     return [sub.name for sub in node.subcategories]
+
+
+@pytest.mark.db
+def test_another_households_list_is_out_of_reach(ledger, subcategory):
+    """Ids are only numbers: one typed by hand, or sent by a bug, must not change another
+    household's list or pull its entries into ours."""
+    categories = CategoryService(ledger)
+    categories.add_starter_list("Neighbours")
+    theirs = categories.tree("Neighbours")
+    their_food = next(node for node in theirs if node.name == "Food")
+    their_groceries = their_food.subcategories[0].subcategory_id
+    with pytest.raises(CategoryNotFound):
+        categories.rename_category(their_food.category_id, "Eating")
+    with pytest.raises(CategoryNotFound):
+        categories.add_subcategory(their_food.category_id, "Snacks")
+    with pytest.raises(CategoryNotFound):
+        categories.remove_category(_category_id(categories, "Pets"), move_to=their_food.category_id)
+    with pytest.raises(SubcategoryNotFound):
+        categories.rename_subcategory(their_groceries, "Market")
+    with pytest.raises(SubcategoryNotFound):
+        categories.remove_subcategory(their_groceries)
+    with pytest.raises(SubcategoryNotFound):
+        categories.remove_subcategory(subcategory("Delivery"), move_to=their_groceries)
+    with pytest.raises(CategoryNotFound):
+        categories.move_subcategory(subcategory("Delivery"), their_food.category_id)
+    assert categories.tree("Neighbours") == theirs
