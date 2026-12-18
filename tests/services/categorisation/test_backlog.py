@@ -1,7 +1,7 @@
 """BacklogService: confirming history a counterparty at a time. At stake: confirming two entries
 of a counterparty must turn the rest green, a pick must be blind exactly when no suggestion was
 shown (the gold set, D-050), changing a pick must not move it in or out of the gold set, a
-refused pick must store nothing, and an entry must show the money that moved."""
+refused pick must store nothing, and an entry must show its cash effect."""
 
 from decimal import Decimal
 
@@ -68,7 +68,7 @@ def test_a_month_groups_by_counterparty_biggest_first(ledger):
     assert len(named) == len({name.lower() for name in named})
 
 
-def test_an_entry_shows_the_money_that_moved(ledger, entry_ids, subcategory):
+def test_an_entry_shows_its_cash_effect(ledger, entry_ids, subcategory):
     """A fee or tax line keeps its money out of `amount`; the backlog showed it as 0.00."""
     service = BacklogService(ledger)
     unconfirmed, unverified, confirmed, *_ = entry_ids(GROCER)

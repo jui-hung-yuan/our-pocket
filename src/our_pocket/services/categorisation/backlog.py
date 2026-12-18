@@ -15,7 +15,7 @@ from our_pocket.services.categories import CategoryService
 from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
 from our_pocket.services.categorisation.blind_sample import is_shown_blind
 from our_pocket.services.categorisation.confirmations import (
-    MONEY_MOVED,
+    CASH_EFFECT_OR_AMOUNT,
     ConfirmationRefused,
     ConfirmationRow,
     ConfirmationService,
@@ -149,7 +149,7 @@ class BacklogService:
                 account.c.name,
                 ledger_entry.c.counterparty_name,
                 ledger_entry.c.description,
-                MONEY_MOVED,
+                CASH_EFFECT_OR_AMOUNT,
                 confirmation.c.blind,
                 confirmation.c.subcategory_id,
             )
