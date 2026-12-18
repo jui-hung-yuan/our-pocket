@@ -31,7 +31,7 @@ def test_one_confirmation_is_middle(confirmed):
     assert suggestion.reason == "memory: confirmed once"
 
 
-def test_mixed_counterparty_is_low_and_an_intermediary(confirmed):
+def test_mixed_counterparty_is_low_and_looks_mixed(confirmed):
     memory = CounterpartyMemory.learn(
         [
             confirmed("PayPal Europe", GROCERIES),
@@ -40,7 +40,7 @@ def test_mixed_counterparty_is_low_and_an_intermediary(confirmed):
         ]
     )
     assert memory.suggest("PayPal Europe").confidence == "low"
-    assert memory.is_intermediary("PayPal Europe")
+    assert memory.looks_mixed("PayPal Europe")
 
 
 def test_nine_of_ten_is_high_eight_of_ten_is_low(confirmed):
@@ -50,10 +50,10 @@ def test_nine_of_ten_is_high_eight_of_ten_is_low(confirmed):
     assert CounterpartyMemory.learn(eight).suggest("Frischmarkt").confidence == "low"
 
 
-def test_consistent_counterparty_is_not_an_intermediary(confirmed):
+def test_consistent_counterparty_does_not_look_mixed(confirmed):
     memory = CounterpartyMemory.learn([confirmed("Frischmarkt", GROCERIES)] * 3)
-    assert not memory.is_intermediary("Frischmarkt")
-    assert not memory.is_intermediary("never seen")
+    assert not memory.looks_mixed("Frischmarkt")
+    assert not memory.looks_mixed("never seen")
 
 
 def test_other_spelling_is_another_counterparty(confirmed):

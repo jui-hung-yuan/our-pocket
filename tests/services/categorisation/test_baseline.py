@@ -104,3 +104,18 @@ def test_low_memory_is_no_suggestion(entry, confirmed):
 
 def test_nothing_known_is_no_suggestion(entry):
     assert suggest(entry("Unbekannt"), [FRISCHMARKT_RULE], NO_MEMORY) is None
+
+
+def test_a_mixed_counterparty_gets_nothing_from_memory(entry, confirmed):
+    """Two PayPal picks the same way would otherwise turn every PayPal entry green (D-056)."""
+    memory = CounterpartyMemory.learn([confirmed("PayPal Europe", DELIVERY)] * 2)
+    assert suggest(entry("PayPal Europe"), [], memory).confidence == "high"
+    assert suggest(entry("PayPal Europe"), [], memory, mixed={"paypal europe"}) is None
+
+
+def test_a_rule_on_a_mixed_counterparty_never_looks_right(entry):
+    vodafone = Rule("vodafone", INTERNET, 5)
+    paypal = entry("PayPal Europe", "1043 Vodafone GmbH")
+    suggestion = suggest(paypal, [vodafone], NO_MEMORY, mixed={"paypal europe"})
+    assert (suggestion.subcategory_id, suggestion.confidence) == (INTERNET, "middle")
+    assert suggest(paypal, [vodafone], NO_MEMORY).confidence == "high"

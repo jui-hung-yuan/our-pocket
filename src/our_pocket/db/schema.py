@@ -348,3 +348,17 @@ category_rule = Table(
     CheckConstraint(_in("status", RULE_STATUSES), name="status"),
     schema=CORE,
 )
+
+# A counterparty a member marked as paying for different things (PayPal): its name says nothing
+# about the subcategory, so memory never suggests for it (D-056). Kept by the name memory
+# matches on, since a counterparty has no row of its own.
+mixed_counterparty = Table(
+    "mixed_counterparty",
+    metadata,
+    _id(),
+    Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
+    Column("counterparty_key", Text, nullable=False),
+    Column("marked_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("household_id", "counterparty_key"),
+    schema=CORE,
+)

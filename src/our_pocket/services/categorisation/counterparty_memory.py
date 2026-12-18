@@ -16,7 +16,8 @@ HIGH_AT_LEAST = 2
 HIGH_SHARE = Fraction(9, 10)
 
 
-def _key(counterparty_name: str | None) -> str:
+def counterparty_key(counterparty_name: str | None) -> str:
+    """The name memory matches on: lowercased, runs of spaces as one; "" for no name."""
     return " ".join((counterparty_name or "").lower().split())
 
 
@@ -41,7 +42,7 @@ class CounterpartyMemory:
     def learn(cls, confirmed: Iterable[ConfirmedEntry]) -> Self:
         counts: dict[str, _Counts] = {}
         for entry in confirmed:
-            key = _key(entry.counterparty_name)
+            key = counterparty_key(entry.counterparty_name)
             if not key:
                 continue
             seen = counts.setdefault(key, _Counts())
@@ -53,7 +54,7 @@ class CounterpartyMemory:
 
     def suggest(self, counterparty_name: str | None) -> Suggestion | None:
         """The most confirmed subcategory, low included; None for a name never confirmed."""
-        seen = self._counts.get(_key(counterparty_name))
+        seen = self._counts.get(counterparty_key(counterparty_name))
         if seen is None:
             return None
         subcategory_id, times = seen.most_frequent()
@@ -65,9 +66,10 @@ class CounterpartyMemory:
             return Suggestion(subcategory_id, "memory", "high", reason)
         return Suggestion(subcategory_id, "memory", "low", reason)
 
-    def is_intermediary(self, counterparty_name: str | None) -> bool:
-        """Stands for many merchants (PayPal): confirmed 2+ times, and memory is low."""
-        seen = self._counts.get(_key(counterparty_name))
+    def looks_mixed(self, counterparty_name: str | None) -> bool:
+        """Confirmed 2+ times in different subcategories, so memory is low: a counterparty a
+        member would likely mark mixed (PayPal)."""
+        seen = self._counts.get(counterparty_key(counterparty_name))
         if seen is None or seen.subcategories.total() < HIGH_AT_LEAST:
             return False
         suggestion = self.suggest(counterparty_name)

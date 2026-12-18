@@ -11,7 +11,15 @@ from fastapi import Depends
 from sqlalchemy import Connection, Engine
 
 from our_pocket.db import get_engine
-from our_pocket.services import AccountService, BatchService, LedgerService
+from our_pocket.services import (
+    AccountService,
+    BatchService,
+    ImportService,
+    LedgerService,
+    ReviewService,
+)
+from our_pocket.services.categories import CategoryService
+from our_pocket.services.categorisation import BacklogService, MixedCounterpartyService
 
 
 @cache
@@ -35,3 +43,29 @@ def get_ledger_service(conn: Annotated[Connection, Depends(get_connection)]) -> 
 
 def get_account_service(conn: Annotated[Connection, Depends(get_connection)]) -> AccountService:
     return AccountService(conn)
+
+
+def get_import_service(conn: Annotated[Connection, Depends(get_connection)]) -> ImportService:
+    return ImportService(conn)
+
+
+def get_review_service(conn: Annotated[Connection, Depends(get_connection)]) -> ReviewService:
+    return ReviewService(conn)
+
+
+def get_category_service(
+    conn: Annotated[Connection, Depends(get_connection)],
+) -> CategoryService:
+    return CategoryService(conn)
+
+
+def get_mixed_counterparty_service(
+    conn: Annotated[Connection, Depends(get_connection)],
+) -> MixedCounterpartyService:
+    return MixedCounterpartyService(conn)
+
+
+def get_backlog_service(
+    conn: Annotated[Connection, Depends(get_connection)],
+) -> BacklogService:
+    return BacklogService(conn)

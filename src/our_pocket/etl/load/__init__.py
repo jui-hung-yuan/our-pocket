@@ -1,6 +1,7 @@
 from our_pocket.etl.load.batch_store import (
     AccountRequired,
     BatchError,
+    BatchNotFound,
     BatchReport,
     BatchStore,
     CommitBlocked,
@@ -13,6 +14,7 @@ from our_pocket.etl.load.batch_store import (
 __all__ = [
     "AccountRequired",
     "BatchError",
+    "BatchNotFound",
     "BatchReport",
     "BatchStore",
     "CommitBlocked",

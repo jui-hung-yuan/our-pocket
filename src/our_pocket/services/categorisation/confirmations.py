@@ -22,12 +22,17 @@ _ENTRY_COLUMNS = (
     ledger_entry.c.counterparty_name,
     ledger_entry.c.description,
 )
+# An entry's cash effect, or its `amount` while that is unverified (NULL); a fee or tax line
+# has `amount` 0 and its money in `fee` or `tax`.
+CASH_EFFECT_OR_AMOUNT = func.coalesce(ledger_entry.c.cash_effect, ledger_entry.c.amount)
 _OLDEST_FIRST = (ledger_entry.c.booking_date, ledger_entry.c.id)
 
 
 @dataclass(frozen=True)
 class UnconfirmedEntry(Entry):
-    """An entry waiting to be confirmed, with what a member needs to see to confirm it."""
+    """An entry waiting to be confirmed, with what a member needs to see to confirm it.
+    `amount` is its cash effect, or its `amount` while the cash effect is unverified, so a fee
+    or tax line isn't shown as 0."""
 
     account: str
     amount: Decimal
@@ -139,7 +144,7 @@ class ConfirmationService:
         if booked_to is not None:
             conditions.append(ledger_entry.c.booking_date <= booked_to)
         stmt = (
-            select(*_ENTRY_COLUMNS, account.c.name, ledger_entry.c.amount)
+            select(*_ENTRY_COLUMNS, account.c.name, CASH_EFFECT_OR_AMOUNT)
             .select_from(
                 ledger_entry.join(account, account.c.id == ledger_entry.c.account_id).outerjoin(
                     confirmation, confirmation.c.ledger_entry_id == ledger_entry.c.id

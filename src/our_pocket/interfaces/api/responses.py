@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from our_pocket.services import HistoryPoint, Institution
+from our_pocket.services.categorisation.models import Confidence, Source
 
 BatchStatus = Literal["staged", "committed", "rejected"]
 
@@ -80,3 +81,154 @@ class AccountNetWorthResponse(BaseModel):
     cash: float
     positions_at_cost: float
     total: float
+
+
+class ImportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    batch_id: int
+    status: BatchStatus
+    refusal: str | None
+
+
+class FlagResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    severity: Literal["error", "warning"]
+    code: str
+    message: str
+    field: str | None
+
+
+class SuggestionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    subcategory_id: int
+    source: Source
+    confidence: Confidence
+    reason: str
+
+
+class ReviewRowResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    staged_row_id: int
+    line_number: int
+    booking_date: date | None
+    entry_type: str | None
+    counterparty_name: str | None
+    description: str | None
+    cash_effect: float | None
+    currency: str | None
+    flags: list[FlagResponse]
+    suggestion: SuggestionResponse | None
+    confirmable: bool
+    blind: bool
+    raw: dict[str, str]
+
+
+class BatchReviewResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    batch_id: int
+    account_id: int
+    account: str
+    file_name: str
+    status: BatchStatus
+    row_count: int
+    duplicate_count: int
+    batch_flags: list[FlagResponse]
+    rows: list[ReviewRowResponse]
+
+
+class PickRequest(BaseModel):
+    staged_row_id: int
+    subcategory_id: int
+
+
+class CommitRequest(BaseModel):
+    accept_warnings: bool = False
+    picks: list[PickRequest] = []
+
+
+class CommitResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    batch_id: int
+    inserted: int
+    skipped_duplicates: int
+    confirmed: int
+    unreviewed: int
+
+
+class RejectRequest(BaseModel):
+    reason: str
+
+
+class SubcategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    subcategory_id: int
+    name: str
+
+
+class CategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    category_id: int
+    name: str
+    subcategories: list[SubcategoryResponse]
+
+
+class BacklogMonthResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    month: str  # "2026-04"
+    unconfirmed: int
+
+
+class BacklogEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    entry_id: int
+    booking_date: date
+    account: str
+    counterparty_name: str | None
+    description: str | None
+    amount: float
+    suggestion: SuggestionResponse | None
+    blind: bool
+    confirmed_subcategory_id: int | None
+
+
+class CounterpartyGroupResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    entries: list[BacklogEntryResponse]
+    mixed: bool
+
+
+class MonthBacklogResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    month: str
+    groups: list[CounterpartyGroupResponse]
+
+
+class EntryPickRequest(BaseModel):
+    entry_id: int
+    subcategory_id: int
+
+
+class ConfirmRequest(BaseModel):
+    picks: list[EntryPickRequest]
+
+
+class ConfirmResponse(BaseModel):
+    confirmed: int
+
+
+class MixedRequest(BaseModel):
+    counterparty_name: str
+    mixed: bool

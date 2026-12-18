@@ -1,7 +1,7 @@
 """Suggestions for unconfirmed entries, worked out on read from current confirmations and
 accepted rules; never stored (D-051)."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 
 from sqlalchemy import Connection, select
 
@@ -16,6 +16,7 @@ from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES, sugg
 from our_pocket.services.categorisation.confirmations import ConfirmationService
 from our_pocket.services.categorisation.counterparty_memory import CounterpartyMemory
 from our_pocket.services.categorisation.entry_words import words
+from our_pocket.services.categorisation.mixed_counterparties import MixedCounterpartyService
 from our_pocket.services.categorisation.models import ConfirmedEntry, Entry, Rule, Suggestion
 
 
@@ -29,11 +30,7 @@ class SuggestionService:
     def suggestions(self, entry_ids: Collection[int]) -> dict[int, Suggestion | None]:
         """The baseline's suggestion for each entry; None for a confirmed entry or when
         nothing answers."""
-        confirmed = ConfirmationService(self.conn).confirmed()
-        memory = CounterpartyMemory.learn(confirmed)
-        rules = accepted_rules(self.conn, confirmed)
-        type_subcategories = self.type_subcategories()
-        confirmed_ids = {entry.entry_id for entry in confirmed}
+        confirmed_ids = {entry.entry_id for entry in ConfirmationService(self.conn).confirmed()}
         rows = self.conn.execute(
             select(
                 ledger_entry.c.id,
@@ -43,11 +40,24 @@ class SuggestionService:
                 ledger_entry.c.description,
             ).where(ledger_entry.c.id.in_(entry_ids))
         )
+        entries = [Entry(*row) for row in rows]
+        suggested = self.suggest_entries(e for e in entries if e.entry_id not in confirmed_ids)
+        return {entry.entry_id: suggested.get(entry.entry_id) for entry in entries}
+
+    def suggest_entries(self, entries: Iterable[Entry]) -> dict[int, Suggestion | None]:
+        """The baseline's suggestion for entries not in the ledger yet, such as a staged
+        batch's rows under their staged row ids; keyed by `entry_id`. Learns from every
+        confirmation, and checks none of its own."""
+        confirmed = ConfirmationService(self.conn).confirmed()
+        memory = CounterpartyMemory.learn(confirmed)
+        rules = accepted_rules(self.conn, confirmed)
+        type_subcategories = self.type_subcategories()
+        mixed = MixedCounterpartyService(self.conn, self.household_name).keys()
         return {
-            entry.entry_id: None
-            if entry.entry_id in confirmed_ids
-            else suggest(entry, rules, memory, type_subcategories=type_subcategories)
-            for entry in (Entry(*row) for row in rows)
+            entry.entry_id: suggest(
+                entry, rules, memory, type_subcategories=type_subcategories, mixed=mixed
+            )
+            for entry in entries
         }
 
     def type_subcategories(self) -> dict[str, int]:

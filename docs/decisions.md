@@ -647,3 +647,87 @@ text checked at runtime; a Postgres enum type (adding a value needs a migration)
 **Why:** a rename must not lose an account's history or a client's filter. The enum makes a typo
 a type error and makes the frontend name every institution. Numbered after D-049 to D-051 on
 the categories branch.
+
+### D-053: Review keeps picks on screen and sends them with the commit; one counterparty in ten blind
+*2026-12-15*
+
+**Chose:** the Review screen (U11) lists a staged batch's new rows with their flags and the
+baseline's suggestion, worked out for staged rows as for entries. Picked subcategories and
+accepted warnings stay in the browser; Commit sends the picks, and `ReviewService.commit`
+commits the batch and confirms each pick on the entry its row became, in one transaction. A pick
+is blind when review showed no suggestion. "Confirm N" on Look right picks each of those rows as
+suggested, like a pick by hand. About one counterparty in ten per batch is shown
+blind, all its rows without a suggestion: drawn from a hash of the batch and the name
+(`blind_sample.py`), so commit knows what review showed. Commit stays
+disabled until every warning is accepted; the batch stores `warnings_accepted` as before. Upload
+(U10) is a multipart `POST /api/batches` (`python-multipart`) through the same pipeline as the
+CLI. Supersedes the CLI-only review of D-048.
+**Over:** storing confirmations on staged rows (a second confirmation table, moved at commit);
+confirming each pick as it's made (needs a ledger entry first); one row in ten blind (a first
+try: a blind row beside rows of the same counterparty showing their suggestion isn't blind); a
+random draw (commit couldn't tell which rows were blind); storing accepted warnings per row.
+**Why:** confirmations stay keyed on ledger entries, so suggestions, rules and the benchmark read
+one table, and a rejected batch leaves no confirmations behind. A fixed sample keeps the gold set
+growing from everyday review. Rows a member doesn't pick stay unreviewed, as D-051 says.
+
+### D-054: The backlog: committed entries confirmed a counterparty at a time, at once
+*2026-12-15*
+
+**Chose:** Review has two modes, Batches and Backlog. The backlog lists committed entries no
+member has confirmed, a month at a time (newest first), grouped by counterparty as memory
+matches names, the biggest group first. A pick on a group confirms all its entries; a pick on an
+entry confirms that one; "Confirm N" confirms the month's green entries as suggested. Each is
+stored at once (`BacklogService.confirm`), blind when the backlog shows no suggestion, and the
+backlog is fetched again, so two confirmations of a name turn its other entries green. Blind
+counterparties are drawn per month, as per batch in D-053. Rule proposals come later (U24).
+**Over:** a separate Backlog screen; a CSV round trip for the history; resetting the database
+and reviewing the history again as batches (loses the confirmations made so far); rows without
+grouping.
+**Why:** years of history are confirmed in a few picks per merchant, with the suggestions
+improving as they go; picks are stored at once because the entries already exist.
+
+
+### D-055: A backlog month in three sections: To check, Looks right, Done
+*2026-12-16*
+
+**Chose:** a month lists what to check (no suggestion, or one to check) first and open; then
+Looks right (high suggestions) and Done (confirmed this month, in Review or the backlog), both
+folded, a group split between them where its entries differ. "Confirm N" sits on Looks right. A
+pick on a Done entry changes its subcategory and keeps its blind flag. An entry with a
+suggestion, or a group whose entries share one, has a Confirm button: the suggestion as
+shown, stored not blind. Inside a group, an
+entry's payment reference is its title; a tap on an entry opens the picker with the whole
+reference above the list.
+**Over:** green entries mixed in with the ones to check (the list never looks done); one green
+section for suggested and confirmed (hides which a member decided); a changed pick stored
+blind or not by today's screen (would move a pick in or out of the gold set, D-050).
+**Why:** the work comes first and green is one tap; a wrong pick is fixed where it was made;
+for a mixed counterparty (PayPal) the reference is the only clue to what the entry was.
+
+### D-056: A member marks a counterparty mixed; its entries are never green
+*2026-12-16*
+
+**Chose:** a switch, "Mixed", in the picker of any entry or group with a counterparty name. A
+mixed counterparty gets no suggestion from memory and none above middle from a rule, so its
+entries stay in To check; its group has no pick for all, starts open, and its "Mixed" label
+opens the switch, so a mark set by mistake is one tap to undo. Marks are stored in
+`core.mixed_counterparty` per household, by the name as memory matches it (a counterparty has
+no row of its own; the bank sets the name, so no member can change it). "Intermediary" is
+renamed "mixed"; `looks_mixed` is the old detection (2+ picks that disagree).
+**Over:** detecting it from disagreeing picks alone (two PayPal picks the same way already turn
+every PayPal entry green); a list of known providers (misses a person who pays for others);
+grouping by the merchant parsed from the reference (each provider writes it differently; the
+LLM reads the reference later).
+**Why:** one tap stops wrong greens from spreading through years of history, and the switch
+is where the entry is looked at.
+
+### D-057: Tax and fee lines are set by their type, like interest
+*2026-12-17*
+
+**Chose:** `tax`, `tax_adjustment` and `tax_base` are Admin & fees › Taxes and `fee` is
+Admin & fees › Bank fees, from the entry type, extending D-049's list. Like the other
+type-set entries they never reach the backlog and are left out of the benchmark (D-050).
+**Over:** picking them by hand (an N26 tax line has no name or reference, so nothing learns
+from it, and every interest payment brings two); a rule on a word (there is no word).
+**Why:** the type already says what they are; a member's time goes to entries only a person
+can place.

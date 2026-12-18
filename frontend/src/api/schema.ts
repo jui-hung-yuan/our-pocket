@@ -44,6 +44,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backlog/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Entries
+         * @description Confirm entries now, or change what was confirmed; a new confirmation is blind where no
+         *     suggestion is shown. 422 and none confirmed when any pick can't be.
+         */
+        post: operations["confirm_entries_api_backlog_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backlog/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Backlog Months
+         * @description Months with unconfirmed entries, newest first.
+         */
+        get: operations["read_backlog_months_api_backlog_months_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/backlog/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Backlog Month
+         * @description A month's entries by counterparty, confirmed or not, the biggest group first.
+         */
+        get: operations["read_backlog_month_api_backlog_months__month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batches": {
         parameters: {
             query?: never;
@@ -57,6 +118,114 @@ export interface paths {
          */
         get: operations["read_batch_history_api_batches_get"];
         put?: never;
+        /**
+         * Import File
+         * @description Stage an export into an account (U10). A refused file is still a batch, rejected at
+         *     intake, with the reason; the same file twice is 409.
+         */
+        post: operations["import_file_api_batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit Batch
+         * @description Commit, confirming each pick on the entry its row became; 409 while an error or an
+         *     unaccepted warning blocks it, 422 for a pick that can't be confirmed.
+         */
+        post: operations["commit_batch_api_batches__batch_id__commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Batch
+         * @description Reject a staged batch, with a reason.
+         */
+        post: operations["reject_batch_api_batches__batch_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Review
+         * @description The batch's new rows with flags and suggestions, in file order (U11).
+         */
+        get: operations["read_review_api_batches__batch_id__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Categories
+         * @description Every category with its subcategories, in display order; none before the starter
+         *     list is seeded.
+         */
+        get: operations["read_categories_api_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counterparties/mixed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark Mixed
+         * @description Mark a counterparty mixed, or take the mark off (D-056). 422 for an empty name or before
+         *     the categories are seeded.
+         */
+        put: operations["mark_mixed_api_counterparties_mixed_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -141,6 +310,60 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BacklogEntryResponse */
+        BacklogEntryResponse: {
+            /** Account */
+            account: string;
+            /** Amount */
+            amount: number;
+            /** Blind */
+            blind: boolean;
+            /**
+             * Booking Date
+             * Format: date
+             */
+            booking_date: string;
+            /** Confirmed Subcategory Id */
+            confirmed_subcategory_id: number | null;
+            /** Counterparty Name */
+            counterparty_name: string | null;
+            /** Description */
+            description: string | null;
+            /** Entry Id */
+            entry_id: number;
+            suggestion: components["schemas"]["SuggestionResponse"] | null;
+        };
+        /** BacklogMonthResponse */
+        BacklogMonthResponse: {
+            /** Month */
+            month: string;
+            /** Unconfirmed */
+            unconfirmed: number;
+        };
+        /** BatchReviewResponse */
+        BatchReviewResponse: {
+            /** Account */
+            account: string;
+            /** Account Id */
+            account_id: number;
+            /** Batch Flags */
+            batch_flags: components["schemas"]["FlagResponse"][];
+            /** Batch Id */
+            batch_id: number;
+            /** Duplicate Count */
+            duplicate_count: number;
+            /** File Name */
+            file_name: string;
+            /** Row Count */
+            row_count: number;
+            /** Rows */
+            rows: components["schemas"]["ReviewRowResponse"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "staged" | "committed" | "rejected";
+        };
         /** BatchSummaryResponse */
         BatchSummaryResponse: {
             /** Account */
@@ -172,10 +395,107 @@ export interface components {
              */
             status: "staged" | "committed" | "rejected";
         };
+        /** Body_import_file_api_batches_post */
+        Body_import_file_api_batches_post: {
+            /** Account Id */
+            account_id: number;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** CategoryResponse */
+        CategoryResponse: {
+            /** Category Id */
+            category_id: number;
+            /** Name */
+            name: string;
+            /** Subcategories */
+            subcategories: components["schemas"]["SubcategoryResponse"][];
+        };
+        /** CommitRequest */
+        CommitRequest: {
+            /**
+             * Accept Warnings
+             * @default false
+             */
+            accept_warnings: boolean;
+            /**
+             * Picks
+             * @default []
+             */
+            picks: components["schemas"]["PickRequest"][];
+        };
+        /** CommitResponse */
+        CommitResponse: {
+            /** Batch Id */
+            batch_id: number;
+            /** Confirmed */
+            confirmed: number;
+            /** Inserted */
+            inserted: number;
+            /** Skipped Duplicates */
+            skipped_duplicates: number;
+            /** Unreviewed */
+            unreviewed: number;
+        };
+        /** ConfirmRequest */
+        ConfirmRequest: {
+            /** Picks */
+            picks: components["schemas"]["EntryPickRequest"][];
+        };
+        /** ConfirmResponse */
+        ConfirmResponse: {
+            /** Confirmed */
+            confirmed: number;
+        };
+        /** CounterpartyGroupResponse */
+        CounterpartyGroupResponse: {
+            /** Entries */
+            entries: components["schemas"]["BacklogEntryResponse"][];
+            /** Mixed */
+            mixed: boolean;
+            /** Name */
+            name: string;
+        };
+        /** EntryPickRequest */
+        EntryPickRequest: {
+            /** Entry Id */
+            entry_id: number;
+            /** Subcategory Id */
+            subcategory_id: number;
+        };
+        /** FlagResponse */
+        FlagResponse: {
+            /** Code */
+            code: string;
+            /** Field */
+            field: string | null;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** ImportResponse */
+        ImportResponse: {
+            /** Batch Id */
+            batch_id: number;
+            /** Refusal */
+            refusal: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "staged" | "committed" | "rejected";
         };
         /**
          * Institution
@@ -183,6 +503,20 @@ export interface components {
          * @enum {string}
          */
         Institution: "n26" | "trade_republic";
+        /** MixedRequest */
+        MixedRequest: {
+            /** Counterparty Name */
+            counterparty_name: string;
+            /** Mixed */
+            mixed: boolean;
+        };
+        /** MonthBacklogResponse */
+        MonthBacklogResponse: {
+            /** Groups */
+            groups: components["schemas"]["CounterpartyGroupResponse"][];
+            /** Month */
+            month: string;
+        };
         /** MonthEndResponse */
         MonthEndResponse: {
             /** Cash */
@@ -196,6 +530,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PickRequest */
+        PickRequest: {
+            /** Staged Row Id */
+            staged_row_id: number;
+            /** Subcategory Id */
+            subcategory_id: number;
+        };
         /** PositionResponse */
         PositionResponse: {
             /** Asset Class */
@@ -208,6 +549,65 @@ export interface components {
             isin: string;
             /** Quantity */
             quantity: number;
+        };
+        /** RejectRequest */
+        RejectRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /** ReviewRowResponse */
+        ReviewRowResponse: {
+            /** Blind */
+            blind: boolean;
+            /** Booking Date */
+            booking_date: string | null;
+            /** Cash Effect */
+            cash_effect: number | null;
+            /** Confirmable */
+            confirmable: boolean;
+            /** Counterparty Name */
+            counterparty_name: string | null;
+            /** Currency */
+            currency: string | null;
+            /** Description */
+            description: string | null;
+            /** Entry Type */
+            entry_type: string | null;
+            /** Flags */
+            flags: components["schemas"]["FlagResponse"][];
+            /** Line Number */
+            line_number: number;
+            /** Raw */
+            raw: {
+                [key: string]: string;
+            };
+            /** Staged Row Id */
+            staged_row_id: number;
+            suggestion: components["schemas"]["SuggestionResponse"] | null;
+        };
+        /** SubcategoryResponse */
+        SubcategoryResponse: {
+            /** Name */
+            name: string;
+            /** Subcategory Id */
+            subcategory_id: number;
+        };
+        /** SuggestionResponse */
+        SuggestionResponse: {
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "middle" | "low";
+            /** Reason */
+            reason: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "type" | "rule" | "memory";
+            /** Subcategory Id */
+            subcategory_id: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -271,6 +671,90 @@ export interface operations {
             };
         };
     };
+    confirm_entries_api_backlog_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_backlog_months_api_backlog_months_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacklogMonthResponse"][];
+                };
+            };
+        };
+    };
+    read_backlog_month_api_backlog_months__month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthBacklogResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_batch_history_api_batches_get: {
         parameters: {
             query?: {
@@ -290,6 +774,189 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BatchSummaryResponse"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_file_api_batches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_file_api_batches_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commit_batch_api_batches__batch_id__commit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_batch_api_batches__batch_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_review_api_batches__batch_id__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchReviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_categories_api_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"][];
+                };
+            };
+        };
+    };
+    mark_mixed_api_counterparties_mixed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

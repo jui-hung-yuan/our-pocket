@@ -29,6 +29,10 @@ class BatchError(Exception):
     pass
 
 
+class BatchNotFound(BatchError):
+    """No batch has that id."""
+
+
 class DuplicateFile(BatchError):
     pass
 
@@ -288,7 +292,7 @@ class BatchStore:
             .where(import_batch.c.id == batch_id)
         ).one_or_none()
         if row is None:
-            raise BatchError(f"no batch {batch_id}")
+            raise BatchNotFound(f"no batch {batch_id}")
         flags = [
             dict(f._mapping)
             for f in self.conn.execute(
@@ -359,7 +363,7 @@ class BatchStore:
             select(import_batch).where(import_batch.c.id == batch_id).with_for_update()
         ).one_or_none()
         if batch is None:
-            raise BatchError(f"no batch {batch_id}")
+            raise BatchNotFound(f"no batch {batch_id}")
         return batch
 
     @staticmethod

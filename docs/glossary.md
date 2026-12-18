@@ -17,7 +17,10 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | stage | Store a batch's rows and flags without touching the ledger | `BatchStore.stage`, status `staged` |
 | commit / reject | End a batch's review: its new rows enter the ledger, or none do | statuses `committed`, `rejected` |
 | reject at intake | Refuse a file before parsing (unknown schema, wrong institution) | `reject_at_intake` |
-| review | Looking at a staged batch's flags before committing or rejecting it | `batch show`; the Review screen (U11) later |
+| review | Looking at a staged batch's new rows, their flags and subcategories, before committing or rejecting it; subcategories picked there are confirmed on commit ([D-053](decisions.md#d-053-review-keeps-picks-on-screen-and-sends-them-with-the-commit-one-counterparty-in-ten-blind)) | `ReviewService`, Review screen; `batch show` |
+| pick | A subcategory chosen in Review: on a staged row, confirmed on commit; in the backlog, confirmed at once | `RowPick`, `ConfirmationRow` |
+| backlog | Committed entries no member has confirmed, by month and counterparty; Review's second mode ([D-054](decisions.md#d-054-the-backlog-committed-entries-confirmed-a-counterparty-at-a-time-at-once)). A month shows them as To check, Looks right and Done ([D-055](decisions.md#d-055-a-backlog-month-in-three-sections-to-check-looks-right-done)) | `BacklogService`, `entrySection` |
+| shown blind | A counterparty whose suggestions Review hides in one batch or month, about one in ten, so picks on it are blind | `is_shown_blind` |
 | flag | Something about a row or file that can't be trusted as read: code, severity, message | `Flag`, `import_flag` |
 | severity | `error` blocks the commit, `warning` needs accepting, `info` is audit trail | `FLAG_SEVERITIES` |
 | duplicate | A row already in the ledger; skipped on commit | `duplicate_of`, flag `already_in_ledger` |
@@ -64,11 +67,11 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | gold set | The blind confirmations: the answers the benchmark scores against | `ConfirmationService.confirmed(blind=True)` |
 | suggestion | A subcategory offered for an unconfirmed entry, with its source and confidence, e.g. Groceries · rule · high | `Suggestion`, `SuggestionService` |
 | source | Where a suggestion came from: `type`, `rule` or `memory` (later `llm`, `knn`), tried in that order | `Suggestion.source` |
-| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy | `TYPE_SUBCATEGORIES` |
+| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy; `tax` → Admin & fees › Taxes (D-057) | `TYPE_SUBCATEGORIES` |
 | rule | A word → a subcategory that a member accepted, e.g. `frischmarkt` → Groceries; it suggests for every unconfirmed entry whose counterparty name or payment reference contains the word | `category_rule`, `RuleService` |
 | rule proposal | A rule the app offers from confirmed entries, e.g. "frischmarkt → Groceries · 32 of 33"; applied only once accepted | `RuleProposal`, `propose_rules` |
 | counterparty memory | Suggests the subcategory most often confirmed for the same counterparty name (case ignored), e.g. "Stadtwerke Nord" confirmed 12 of 12 as Utilities → Utilities, high. "Stadtwerke Nord GmbH" is another name | `CounterpartyMemory` |
-| intermediary | A counterparty that stands for many merchants, e.g. PayPal; its memory is low, and the merchant is only in the payment reference | `CounterpartyMemory.is_intermediary` |
+| mixed | A counterparty a member marked as paying for different things, e.g. PayPal: the merchant is only in the payment reference, so memory never suggests for it and nothing suggests above middle; each entry is picked ([D-056](decisions.md#d-056-a-member-marks-a-counterparty-mixed-its-entries-are-never-green)). Was "intermediary" | `mixed_counterparty`, `MixedCounterpartyService`; `CounterpartyMemory.looks_mixed` when picks disagree |
 | baseline | The classical suggester: a type suggestion, else a rule, else counterparty memory. The LLM and kNN are the other suggesters it is compared with | `categorisation/baseline.py`, `suggest` |
 | payment reference | The free text that comes with a payment, e.g. "1043… Vodafone GmbH" on a PayPal entry (N26 "Payment Reference") | `description` |
 | confidence | How sure a suggestion is: high, middle or low, whatever its source. High counts as looks right; low counts as no suggestion ([D-043](decisions.md#d-043-the-llm-rates-each-suggestion-high-middle-or-low-spending-counts-suggestions), D-051) | `Suggestion.confidence` |

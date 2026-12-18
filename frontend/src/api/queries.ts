@@ -1,13 +1,24 @@
 // One query per API read, so screens sharing data (the tab badge, the Imports page) fetch it once.
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   type BatchStatus,
+  type EntryPick,
+  type Pick,
+  commitBatch,
+  confirmEntries,
+  fetchBacklogMonth,
+  fetchBacklogMonths,
   fetchBatches,
+  fetchCategories,
   fetchFreshness,
+  fetchReview,
   fetchMonthEnds,
   fetchNetWorthByAccount,
   fetchPositions,
+  importFile,
+  markMixed,
+  rejectBatch,
 } from "./client";
 
 export function useFreshness() {
@@ -29,4 +40,93 @@ export function usePositions(accountId: number | null) {
 
 export function useNetWorthByAccount() {
   return useQuery({ queryKey: ["accounts", "net-worth"], queryFn: fetchNetWorthByAccount });
+}
+
+export function useCategories() {
+  return useQuery({ queryKey: ["categories"], queryFn: fetchCategories, staleTime: Infinity });
+}
+
+/** `batchId` null: nothing to fetch yet. */
+export function useReview(batchId: number | null) {
+  return useQuery({
+    queryKey: ["batches", "review", batchId],
+    queryFn: () => fetchReview(batchId!),
+    enabled: batchId !== null,
+  });
+}
+
+/** A batch staged, committed or rejected changes the batch lists, freshness, the ledger and
+ * the backlog (a commit's unpicked rows join it). */
+function useInvalidateBatches() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      ["batches", "accounts", "ledger", "backlog"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
+    );
+}
+
+export function useImportFile() {
+  const invalidate = useInvalidateBatches();
+  return useMutation({
+    mutationFn: ({ accountId, file }: { accountId: number; file: File }) => importFile(accountId, file),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCommitBatch() {
+  const invalidate = useInvalidateBatches();
+  return useMutation({
+    mutationFn: ({ batchId, acceptWarnings, picks }: { batchId: number; acceptWarnings: boolean; picks: Pick[] }) =>
+      commitBatch(batchId, acceptWarnings, picks),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRejectBatch() {
+  const invalidate = useInvalidateBatches();
+  return useMutation({
+    mutationFn: ({ batchId, reason }: { batchId: number; reason: string }) => rejectBatch(batchId, reason),
+    onSuccess: invalidate,
+  });
+}
+
+export function useBacklogMonths() {
+  return useQuery({ queryKey: ["backlog", "months"], queryFn: fetchBacklogMonths });
+}
+
+/** `month` null: nothing to fetch yet. */
+export function useBacklogMonth(month: string | null) {
+  return useQuery({
+    queryKey: ["backlog", "month", month],
+    queryFn: () => fetchBacklogMonth(month!),
+    enabled: month !== null,
+  });
+}
+
+/** Suggestions are worked out from confirmations and marks: the backlog and an open batch
+ * review are fetched again, and the mutation stays pending until they are. */
+function refetchSuggestions(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["backlog"] }),
+    queryClient.invalidateQueries({ queryKey: ["batches", "review"] }),
+  ]);
+}
+
+/** Each confirmation changes the suggestions of the rest, so they are fetched again. */
+export function useConfirmEntries() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (picks: EntryPick[]) => confirmEntries(picks),
+    onSuccess: () => refetchSuggestions(queryClient),
+  });
+}
+
+/** A mark changes which entries memory suggests for, so suggestions are fetched again. */
+export function useMarkMixed() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ counterpartyName, mixed }: { counterpartyName: string; mixed: boolean }) =>
+      markMixed(counterpartyName, mixed),
+    onSuccess: () => refetchSuggestions(queryClient),
+  });
 }

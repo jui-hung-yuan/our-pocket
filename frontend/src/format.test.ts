@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  formatAmount,
   formatAssetClass,
   formatCount,
   formatDay,
@@ -59,4 +60,11 @@ describe("formatAssetClass", () => {
 describe("formatMonth", () => {
   test("short month and year", () => expect(formatMonth("2026-03")).toBe("Mar 2026"));
   test("long", () => expect(formatMonth("2025-12", true)).toBe("December 2025"));
+});
+
+describe("formatAmount", () => {
+  test("to the cent with a sign either way", () => {
+    expect(formatAmount(3120)).toBe("+€3,120.00");
+    expect(formatAmount(-48.37)).toBe("−€48.37");
+  });
 });
