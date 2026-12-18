@@ -4,9 +4,9 @@ generated from these (make api-types), so a renamed field fails its type check.
 Amounts are floats: the screens only show them, rounded; sums stay Decimal in services."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from our_pocket.services import HistoryPoint, Institution
 from our_pocket.services.categorisation.models import Confidence, Source
@@ -170,6 +170,9 @@ class SubcategoryResponse(BaseModel):
 
     subcategory_id: int
     name: str
+    entries: int  # confirmed
+    rules: int  # accepted
+    entry_types: list[str]
 
 
 class CategoryResponse(BaseModel):
@@ -177,7 +180,30 @@ class CategoryResponse(BaseModel):
 
     category_id: int
     name: str
+    in_spending: bool
     subcategories: list[SubcategoryResponse]
+
+
+# A name with something besides spaces; a blank one is a 422 before any service sees it.
+Name = Annotated[str, Field(pattern=r"\S")]
+
+
+class NewCategoryRequest(BaseModel):
+    name: Name
+    in_spending: bool = True
+
+
+class NameRequest(BaseModel):
+    name: Name
+
+
+class MoveSubcategoryRequest(BaseModel):
+    category_id: int
+    before: int | None = None  # a subcategory id; None: last
+
+
+class CreatedResponse(BaseModel):
+    id: int
 
 
 class BacklogMonthResponse(BaseModel):

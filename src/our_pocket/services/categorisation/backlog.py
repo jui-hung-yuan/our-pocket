@@ -11,8 +11,7 @@ from decimal import Decimal
 from sqlalchemy import Connection, select
 
 from our_pocket.db.schema import account, confirmation, ledger_entry
-from our_pocket.services.categories import CategoryService
-from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
+from our_pocket.services.categories import TYPE_SUBCATEGORIES, CategoryService
 from our_pocket.services.categorisation.blind_sample import is_shown_blind
 from our_pocket.services.categorisation.confirmations import (
     CASH_EFFECT_OR_AMOUNT,

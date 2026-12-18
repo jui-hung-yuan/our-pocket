@@ -295,6 +295,8 @@ category = Table(
     Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
     Column("name", Text, nullable=False),
     Column("position", Integer, nullable=False),
+    # Income, Transfers and Investments are not: spending leaves them out (D-041).
+    Column("in_spending", Boolean, nullable=False, server_default=text("true")),
     _created_at(),
     UniqueConstraint("household_id", "name"),
     schema=CORE,
@@ -312,6 +314,19 @@ subcategory = Table(
     Column("position", Integer, nullable=False),
     _created_at(),
     UniqueConstraint("household_id", "name"),
+    schema=CORE,
+)
+
+# The subcategory an entry type is set to (`buy` → Buy): kept by id, so renaming or merging
+# the subcategory keeps the type suggestion (D-058). Seeded from TYPE_SUBCATEGORIES.
+type_subcategory = Table(
+    "type_subcategory",
+    metadata,
+    _id(),
+    Column("household_id", BigInteger, ForeignKey("core.household.id"), nullable=False),
+    Column("entry_type", Text, nullable=False),
+    Column("subcategory_id", BigInteger, ForeignKey("core.subcategory.id"), nullable=False),
+    UniqueConstraint("household_id", "entry_type"),
     schema=CORE,
 )
 

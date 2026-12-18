@@ -7,12 +7,12 @@ import pytest
 from sqlalchemy import select, update
 
 from our_pocket.db.schema import ledger_entry
+from our_pocket.services.categories import TYPE_SUBCATEGORIES
 from our_pocket.services.categorisation import (
     ConfirmationRefused,
     ConfirmationRow,
     ConfirmationService,
 )
-from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
 
 pytestmark = pytest.mark.db
 

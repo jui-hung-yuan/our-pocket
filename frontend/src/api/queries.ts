@@ -3,10 +3,13 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 
 import {
   type BatchStatus,
+  type Category,
+  type CategoryEdit,
   type EntryPick,
   type Pick,
   commitBatch,
   confirmEntries,
+  editCategories,
   fetchBacklogMonth,
   fetchBacklogMonths,
   fetchBatches,
@@ -128,5 +131,24 @@ export function useMarkMixed() {
     mutationFn: ({ counterpartyName, mixed }: { counterpartyName: string; mixed: boolean }) =>
       markMixed(counterpartyName, mixed),
     onSuccess: () => refetchSuggestions(queryClient),
+  });
+}
+
+/** A change to the category list. A move shows at once (`moved` turns the list on screen
+ * into the list as it will be; a fetch still on its way is cancelled so it can't undo that);
+ * every edit then fetches the list again, and the suggestions, which a merge or removal
+ * changes by moving or deleting confirmations. */
+export function useEditCategories() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ edit }: { edit: CategoryEdit; moved?: (list: Category[]) => Category[] }) =>
+      editCategories(edit),
+    onMutate: async ({ moved }) => {
+      if (!moved) return;
+      await queryClient.cancelQueries({ queryKey: ["categories"] });
+      queryClient.setQueryData<Category[]>(["categories"], (list) => list && moved(list));
+    },
+    onSettled: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: ["categories"] }), refetchSuggestions(queryClient)]),
   });
 }

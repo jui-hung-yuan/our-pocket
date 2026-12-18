@@ -11,21 +11,6 @@ from our_pocket.services.categorisation.counterparty_memory import (
 from our_pocket.services.categorisation.entry_words import words
 from our_pocket.services.categorisation.models import Confidence, Entry, Rule, Suggestion
 
-# Entry types whose subcategory needs no learning, by starter-list name; the service turns
-# the names into ids. Left out of the benchmark (D-050).
-TYPE_SUBCATEGORIES: Mapping[str, str] = {
-    "space_transfer_in": "Between own accounts / spaces",
-    "space_transfer_out": "Between own accounts / spaces",
-    "buy": "Buy",
-    "sell": "Sell",
-    "dividend": "Dividends",
-    "interest": "Interest",
-    "tax": "Taxes",
-    "tax_adjustment": "Taxes",
-    "tax_base": "Taxes",
-    "fee": "Bank fees",
-}
-
 
 def suggest(
     entry: Entry,

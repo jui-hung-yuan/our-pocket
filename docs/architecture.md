@@ -281,7 +281,7 @@ Each layer has its own Postgres schema (D-017).
 | L1 raw | `raw.raw_row`: append-only, enforced by a trigger | `BatchStore.stage` | re-parsing, audit |
 | L2 staged | `staging.staged_row`, `staging.import_flag` | `BatchStore.stage` | review (`ReviewService`, `batch show`), `commit` |
 | L3 ledger | `core.ledger_entry` (accounts also in `core`; `export_account_name` names N26 spaces) | `BatchStore.commit` | `LedgerService`, and the categorisation services |
-| Categories | `core.category`, `core.subcategory`, `core.confirmation`, `core.category_rule`, `core.mixed_counterparty`; suggestions are never stored (D-051) | `CategoryService`, `ConfirmationService`, `RuleService`, `MixedCounterpartyService` | `SuggestionService`, the benchmark |
+| Categories | `core.category`, `core.subcategory`, `core.type_subcategory`, `core.confirmation`, `core.category_rule`, `core.mixed_counterparty`; suggestions are never stored (D-051) | `CategoryService`, `ConfirmationService`, `RuleService`, `MixedCounterpartyService` | `SuggestionService`, the benchmark |
 
 ## 6. Adding things
 
@@ -331,7 +331,7 @@ Every member sees every account ([D-037](decisions.md#d-037-the-household-sees-e
 | `services/ledger.py` | `LedgerService`: read-only queries over the ledger, incl. `history()` and `month_ends()` for the Net worth screen (cash and positions at cost per asset class), `positions_at_cost()`, `net_worth_by_account()` |
 | `services/cost_basis.py` | `CostBasis`: average cost of the shares still held (D-031) |
 | `services/reconciliation.py` | `ReconciliationService`: the ledger against a typed app snapshot (D-026) |
-| `services/categories/` | `CategoryService`: the category list (D-041), seeded from the starter list; the tree with ids, and a typed subcategory name turned into its id (D-052) |
+| `services/categories/` | `CategoryService`: the category list (D-041), seeded from `starter_list.py`; the tree with ids and counts, a typed subcategory name turned into its id (D-052), and members' edits (D-058) |
 | `services/categorisation/` | Confirmations, rules and suggestions (D-049–D-051). Its `models.py` holds the records passed between its modules, as `etl/models.py` does for the ETL steps; how they're stored is in `db/schema.py`. Pure: `entry_words.py` `words()`, `counterparty_memory.py`, `rule_proposals.py` `propose_rules()`, `baseline.py` `suggest()`, `blind_sample.py` `is_shown_blind()`. Over the database: `confirmations.py`, `rules.py`, `suggestions.py`, `backlog.py` (Review's backlog, D-054), `mixed_counterparties.py` (D-056) |
 | `interfaces/cli.py` | `our-pocket` command line |
 | `interfaces/api/` | FastAPI for the React app (D-045): `app.py` `create_app()`, `dependencies.py` services on one connection per request (the only module importing SQLAlchemy), `responses.py` what it sends, `routes/` one router per resource |

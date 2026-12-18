@@ -122,7 +122,7 @@ def test_accepting_a_proposal_for_another_subcategory_is_refused(ledger, entry_i
 
 
 def test_entry_type_is_suggested_as_its_starter_list_subcategory(ledger, subcategory):
-    """TYPE_SUBCATEGORIES holds names; the service turns them into this household's ids."""
+    """Seeding sets each entry type in TYPE_SUBCATEGORIES to its subcategory, by id."""
     transfer = ledger.execute(
         select(ledger_entry.c.id).where(ledger_entry.c.entry_type == "space_transfer_out").limit(1)
     ).scalar_one()

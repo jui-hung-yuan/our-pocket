@@ -10,6 +10,7 @@ from our_pocket.interfaces.api.routes import (
     categories,
     counterparties,
     ledger,
+    subcategories,
 )
 from our_pocket.services import AccountNotFound, MissingBuys
 from our_pocket.services.batches import (
@@ -17,6 +18,12 @@ from our_pocket.services.batches import (
     BatchNotFound,
     ExtractionError,
     ReviewRefused,
+)
+from our_pocket.services.categories import (
+    CategoryNotFound,
+    EditRefused,
+    NameTaken,
+    SubcategoryNotFound,
 )
 from our_pocket.services.categorisation import ConfirmationRefused
 
@@ -31,6 +38,7 @@ def create_app() -> FastAPI:
         categories.router,
         counterparties.router,
         ledger.router,
+        subcategories.router,
     ):
         app.include_router(router, prefix="/api")
 
@@ -62,6 +70,20 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ConfirmationRefused)
     def confirmation_refused(request: Request, error: ConfirmationRefused) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=422)
+
+    @app.exception_handler(CategoryNotFound)
+    @app.exception_handler(SubcategoryNotFound)
+    def category_not_found(request: Request, error: LookupError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.exception_handler(NameTaken)
+    def name_taken(request: Request, error: NameTaken) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=409)
+
+    @app.exception_handler(EditRefused)
+    def edit_refused(request: Request, error: EditRefused) -> JSONResponse:
+        """The edit would lose something: subcategories, or an entry type's subcategory."""
         return JSONResponse({"detail": str(error)}, status_code=422)
 
     return app

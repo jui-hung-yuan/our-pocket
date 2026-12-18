@@ -1,11 +1,12 @@
 import { useFreshness } from "./api/queries";
 import { Icon } from "./components/Icon";
+import { CategoriesPage } from "./pages/categories/CategoriesPage";
 import { ImportsPage } from "./pages/imports/ImportsPage";
 import { NetWorthPage } from "./pages/networth/NetWorthPage";
 import { ReviewPage } from "./pages/review/ReviewPage";
 import { goTo, useHash } from "./route";
 
-type Screen = "networth" | "imports" | "review";
+type Screen = "networth" | "imports" | "review" | "categories";
 
 // The screens of the mockups; those built so far are live, the rest disabled. Each has a URL
 // hash, so a reload stays on it.
@@ -14,13 +15,14 @@ const TABS = [
   { key: "spending", label: "Spending", path: "M12 3v9l6 6M21 12a9 9 0 1 1-9-9", hash: null },
   { key: "imports", label: "Imports", path: "M12 16V4m-5 5 5-5 5 5M4 20h16", hash: "#/imports" },
   { key: "review", label: "Review", path: "M4 12l5 5L20 6", hash: "#/review" },
-  { key: "categories", label: "Categories", path: "M4 6h16M4 12h10M4 18h6", hash: null },
+  { key: "categories", label: "Categories", path: "M4 6h16M4 12h10M4 18h6", hash: "#/categories" },
 ];
 
 /** The screen the URL hash names; Net worth for any other. */
 function useScreen(): Screen {
   const hash = useHash();
   if (hash === "#/imports") return "imports";
+  if (hash === "#/categories") return "categories";
   return hash.startsWith("#/review") ? "review" : "networth";
 }
 
@@ -28,6 +30,7 @@ const PAGES: Record<Screen, () => React.JSX.Element | null> = {
   networth: NetWorthPage,
   imports: ImportsPage,
   review: ReviewPage,
+  categories: CategoriesPage,
 };
 
 function Tabs({ screen, staleCount }: { screen: Screen; staleCount: number }) {
@@ -63,8 +66,9 @@ export default function App() {
   const screen = useScreen();
   const freshness = useFreshness();
   const staleCount = (freshness.data ?? []).filter((account) => account.is_stale).length;
-  // Net worth sets cards beside lists on a wide screen; Imports and Review are one column.
-  const width = screen === "networth" ? "max-w-[1100px]" : "max-w-[760px]";
+  // Net worth and Categories set cards side by side on a wide screen; Imports and Review are
+  // one column.
+  const width = screen === "networth" || screen === "categories" ? "max-w-[1100px]" : "max-w-[760px]";
   const Page = PAGES[screen];
   return (
     <div className="min-h-full pb-28 font-sans lg:pb-12">

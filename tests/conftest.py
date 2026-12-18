@@ -61,6 +61,13 @@ def engine():
 
 
 @pytest.fixture
+def migrations(engine) -> Config:
+    """Alembic pointed at the test database, for tests that move it between revisions; each
+    must leave it at head."""
+    return alembic_config(TEST_DATABASE_URL)
+
+
+@pytest.fixture
 def conn(engine):
     """A connection whose work is rolled back after each test."""
     with engine.connect() as connection:
