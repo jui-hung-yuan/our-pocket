@@ -11,7 +11,8 @@ import { entryTypeNames } from "./categoryTree";
 const PLUS = "M12 5v14M5 12h14";
 
 /** A name typed in place. Enter or leaving the field saves, Escape cancels; a blank or
- * unchanged name cancels too. `error`, the API's reason a save was refused, keeps it open. */
+ * unchanged name cancels too. `error`, the API's reason a save was refused, keeps it open
+ * until the name is changed, or the field is left. */
 export function NameField({
   initial,
   error,
@@ -53,7 +54,7 @@ export function NameField({
             onCancel();
           }
         }}
-        onBlur={save}
+        onBlur={() => (sent.current && error ? onCancel() : save())}
         className="w-full rounded-lg bg-secondary px-2 py-1 outline-none focus:ring-2 focus:ring-primary"
       />
       {error && <p className="px-2 pt-1 text-[13px] text-destructive">{error}</p>}

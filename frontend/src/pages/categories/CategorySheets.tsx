@@ -1,17 +1,44 @@
-// Where a subcategory or category goes: moved, merged or removed (U15, U17).
+// Where a subcategory or category goes: moved, merged or removed (U15, U17). Merging and
+// removing pick a destination first; only the button, which says what will happen, acts.
+import { useState } from "react";
+
 import type { Category, Subcategory } from "../../api/client";
 import { Sheet } from "../../components/ui/sheet";
 import { formatCount } from "../../format";
-import { carried, entryTypeNames } from "./categoryTree";
+import { carried, categoryRemovalText, entryTypeNames, mergeText, needsDestination, removalText } from "./categoryTree";
 
-function Choice({ text, detail, danger, onClick }: { text: string; detail?: string; danger?: boolean; onClick: () => void }) {
+function Choice({
+  text,
+  detail,
+  selected,
+  onClick,
+}: {
+  text: string;
+  detail?: string;
+  selected?: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-secondary ${danger ? "text-destructive" : ""}`}
+      aria-pressed={selected === undefined ? undefined : selected}
+      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-secondary ${selected ? "bg-secondary font-semibold" : ""}`}
     >
       <span>{text}</span>
       {detail && <span className="num text-[13px] text-muted-foreground">{detail}</span>}
+    </button>
+  );
+}
+
+/** The sheet's one button that acts; disabled until a destination is picked. */
+function Confirm({ text, danger, onClick }: { text: string; danger?: boolean; onClick?: () => void }) {
+  return (
+    <button
+      disabled={!onClick}
+      onClick={onClick}
+      className={`w-full rounded-full px-4 py-2.5 font-semibold text-white disabled:opacity-40 ${danger ? "bg-destructive" : "bg-primary"}`}
+    >
+      {text}
     </button>
   );
 }
@@ -20,10 +47,12 @@ function Choice({ text, detail, danger, onClick }: { text: string; detail?: stri
 function SubcategoryChoices({
   categories,
   except,
+  picked,
   onPick,
 }: {
   categories: Category[];
   except: number;
+  picked: number | null | undefined;
   onPick: (subcategoryId: number) => void;
 }) {
   return categories.map((category) => {
@@ -37,12 +66,19 @@ function SubcategoryChoices({
             key={sub.subcategory_id}
             text={sub.name}
             detail={sub.entries ? formatCount(sub.entries) : undefined}
+            selected={picked === sub.subcategory_id}
             onClick={() => onPick(sub.subcategory_id)}
           />
         ))}
       </div>
     );
   });
+}
+
+function subcategoryName(categories: Category[], subcategoryId: number): string {
+  for (const category of categories)
+    for (const sub of category.subcategories) if (sub.subcategory_id === subcategoryId) return sub.name;
+  return "";
 }
 
 type SubcategorySheetProps = {
@@ -77,39 +113,73 @@ export function MergeSheet({
   onMerge,
   onClose,
 }: SubcategorySheetProps & { onMerge: (into: number) => void }) {
-  const what = carried(subcategory);
+  const [picked, setPicked] = useState<number>();
   return (
-    <Sheet title={`Merge ${subcategory.name} into`} open onClose={onClose}>
-      {what && <p className="px-3 pb-2 text-[14px] text-muted-foreground">Its {what} move there.</p>}
-      <SubcategoryChoices categories={categories} except={subcategory.subcategory_id} onPick={onMerge} />
+    <Sheet
+      title={`Merge ${subcategory.name} into`}
+      open
+      onClose={onClose}
+      footer={
+        picked === undefined ? (
+          <Confirm text="Pick a subcategory" />
+        ) : (
+          <Confirm text={mergeText(subcategory, subcategoryName(categories, picked))} onClick={() => onMerge(picked)} />
+        )
+      }
+    >
+      <SubcategoryChoices categories={categories} except={subcategory.subcategory_id} picked={picked} onPick={setPicked} />
     </Sheet>
   );
 }
 
-/** Its entries go to another subcategory or, unless an entry type is set to it,
- * uncategorised (U17). */
+/** What it holds goes to another subcategory or, unless an entry type is set to it, back to
+ * the backlog (U17). Holding nothing, it only asks to confirm. */
 export function RemoveSheet({
   categories,
   subcategory,
   onRemove,
   onClose,
 }: SubcategorySheetProps & { onRemove: (moveTo: number | null) => void }) {
-  const what = carried(subcategory);
+  const holds = needsDestination(subcategory);
+  // undefined: nothing picked yet; null: uncategorised.
+  const [picked, setPicked] = useState<number | null | undefined>(holds ? undefined : null);
   const setByType = subcategory.entry_types.length > 0;
+  const what = carried(subcategory);
   return (
-    <Sheet title={`Remove ${subcategory.name}`} open onClose={onClose}>
-      <p className="px-3 pb-2 text-[14px] text-muted-foreground">
-        {setByType
-          ? `Set by type: ${entryTypeNames(subcategory)}. ${what ? `They and its ${what}` : "They"} go to:`
-          : `Its ${what} go to:`}
-      </p>
-      {!setByType && <Choice text="Uncategorised" danger onClick={() => onRemove(null)} />}
-      <SubcategoryChoices categories={categories} except={subcategory.subcategory_id} onPick={onRemove} />
+    <Sheet
+      title={`Remove ${subcategory.name}`}
+      open
+      onClose={onClose}
+      footer={
+        picked === undefined ? (
+          <Confirm danger text="Pick where they go" />
+        ) : (
+          <Confirm
+            danger
+            text={removalText(subcategory, picked === null ? null : subcategoryName(categories, picked))}
+            onClick={() => onRemove(picked)}
+          />
+        )
+      }
+    >
+      {holds ? (
+        <>
+          <p className="px-3 pb-2 text-[14px] text-muted-foreground">
+            {setByType ? `Set by type: ${entryTypeNames(subcategory)}. ` : ""}
+            {what ? `Where should its ${what} go?` : "Where should they go?"}
+          </p>
+          {!setByType && <Choice text="Uncategorised" selected={picked === null} onClick={() => setPicked(null)} />}
+          <SubcategoryChoices categories={categories} except={subcategory.subcategory_id} picked={picked} onPick={setPicked} />
+        </>
+      ) : (
+        <p className="px-3 pb-2 text-[14px] text-muted-foreground">No entries, rules or entry types are filed under it.</p>
+      )}
     </Sheet>
   );
 }
 
-/** A category's subcategories, with their entries, move to another category. */
+/** A category's subcategories, with their entries, move to another category. Empty, it only
+ * asks to confirm. */
 export function RemoveCategorySheet({
   categories,
   category,
@@ -118,20 +188,44 @@ export function RemoveCategorySheet({
 }: {
   categories: Category[];
   category: Category;
-  onRemove: (moveTo: number) => void;
+  onRemove: (moveTo: number | null) => void;
   onClose: () => void;
 }) {
-  const count = category.subcategories.length;
+  const empty = category.subcategories.length === 0;
+  const [picked, setPicked] = useState<number>();
+  const into = categories.find((other) => other.category_id === picked);
   return (
-    <Sheet title={`Remove ${category.name}`} open onClose={onClose}>
-      <p className="px-3 pb-2 text-[14px] text-muted-foreground">
-        Its {formatCount(count)} {count === 1 ? "subcategory goes" : "subcategories go"} to:
-      </p>
-      {categories
-        .filter((other) => other.category_id !== category.category_id)
-        .map((other) => (
-          <Choice key={other.category_id} text={other.name} onClick={() => onRemove(other.category_id)} />
-        ))}
+    <Sheet
+      title={`Remove ${category.name}`}
+      open
+      onClose={onClose}
+      footer={
+        empty ? (
+          <Confirm danger text={`Remove ${category.name}`} onClick={() => onRemove(null)} />
+        ) : into ? (
+          <Confirm danger text={categoryRemovalText(category, into.name)} onClick={() => onRemove(into.category_id)} />
+        ) : (
+          <Confirm danger text="Pick where they go" />
+        )
+      }
+    >
+      {empty ? (
+        <p className="px-3 pb-2 text-[14px] text-muted-foreground">It has no subcategories.</p>
+      ) : (
+        <>
+          <p className="px-3 pb-2 text-[14px] text-muted-foreground">Where should its subcategories go?</p>
+          {categories
+            .filter((other) => other.category_id !== category.category_id)
+            .map((other) => (
+              <Choice
+                key={other.category_id}
+                text={other.name}
+                selected={picked === other.category_id}
+                onClick={() => setPicked(other.category_id)}
+              />
+            ))}
+        </>
+      )}
     </Sheet>
   );
 }

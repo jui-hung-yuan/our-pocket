@@ -56,8 +56,7 @@ export function sections(categories: Category[]): { title: string; inSpending: b
   ];
 }
 
-/** What removing or merging a subcategory takes along: "12 entries and 1 rule"; null when
- * nothing, so it can go without asking. */
+/** A subcategory's confirmed entries and rules: "12 entries and 1 rule"; null when none. */
 export function carried(subcategory: Subcategory): string | null {
   const parts = [
     subcategory.entries > 0 && `${formatCount(subcategory.entries)} ${subcategory.entries === 1 ? "entry" : "entries"}`,
@@ -69,4 +68,51 @@ export function carried(subcategory: Subcategory): string | null {
 /** Entry types set to a subcategory, as a member reads them: "space transfer in, space transfer out". */
 export function entryTypeNames(subcategory: Subcategory): string {
   return subcategory.entry_types.map((type) => type.replaceAll("_", " ")).join(", ");
+}
+
+/** Joins "a", "b" and "c" as "a, b and c". */
+function listed(parts: string[]): string {
+  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/** What a merge or a removal into another subcategory takes along, entry types included. */
+function takenAlong(subcategory: Subcategory): string[] {
+  return [carried(subcategory), subcategory.entry_types.length > 0 && "its entry types"].filter(
+    (part): part is string => typeof part === "string",
+  );
+}
+
+/** Whether removing a subcategory needs a place for what it holds; when not, it is only a name. */
+export function needsDestination(subcategory: Subcategory): boolean {
+  return takenAlong(subcategory).length > 0;
+}
+
+/** The button that removes a subcategory, saying what happens to what it holds: moved to
+ * `into`, or, with `into` null, entries back to the backlog and rules deleted (U17). */
+export function removalText(subcategory: Subcategory, into: string | null): string {
+  const remove = `Remove ${subcategory.name}`;
+  if (into !== null) {
+    const along = takenAlong(subcategory);
+    return along.length ? `${remove} · ${listed(along)} move to ${into}` : remove;
+  }
+  const { entries, rules } = subcategory;
+  const parts = [
+    entries > 0 && `${formatCount(entries)} ${entries === 1 ? "entry goes" : "entries go"} back to the backlog`,
+    rules > 0 && `${formatCount(rules)} ${rules === 1 ? "rule is" : "rules are"} deleted`,
+  ].filter((part): part is string => typeof part === "string");
+  return parts.length ? `${remove} · ${parts.join(", ")}` : remove;
+}
+
+/** The button that merges a subcategory into `into`, saying what moves there. */
+export function mergeText(subcategory: Subcategory, into: string): string {
+  const along = takenAlong(subcategory);
+  const merge = `Merge ${subcategory.name} into ${into}`;
+  return along.length ? `${merge} · ${listed(along)} move there` : merge;
+}
+
+/** The button that removes a category, saying where its subcategories go. */
+export function categoryRemovalText(category: Category, into: string): string {
+  const count = category.subcategories.length;
+  const remove = `Remove ${category.name}`;
+  return count ? `${remove} · ${formatCount(count)} ${count === 1 ? "subcategory moves" : "subcategories move"} to ${into}` : remove;
 }

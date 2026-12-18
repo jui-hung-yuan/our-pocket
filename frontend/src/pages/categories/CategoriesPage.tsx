@@ -8,7 +8,7 @@ import type { MenuItem } from "../../components/Menu";
 import { formatCount } from "../../format";
 import { CategoryCard, type Drag, type Editing, NameField } from "./CategoryCard";
 import { MergeSheet, MoveSheet, RemoveCategorySheet, RemoveSheet } from "./CategorySheets";
-import { carried, findSubcategory, moveLocally, placeOf, sections } from "./categoryTree";
+import { findSubcategory, moveLocally, placeOf, sections } from "./categoryTree";
 
 const PLUS = "M12 5v14M5 12h14";
 
@@ -17,6 +17,10 @@ type Opened =
   | { kind: "remove-category"; categoryId: number };
 
 type Note = { text: string; undo?: () => void };
+
+/** Which field an edit is typed in, whatever its error. */
+const fieldOf = (editing: Editing) =>
+  editing.kind === "new-subcategory" ? `new-${editing.categoryId}` : `${editing.kind}-${editing.id}`;
 
 /** Add, rename, move, merge and remove categories and subcategories (U15); a subcategory in
  * use is removed into another or left uncategorised, never silently (U17, D-058). */
@@ -40,7 +44,7 @@ export function CategoriesPage() {
   const list = categories.data;
 
   /** Send one edit; `done` names it in a note, and a refusal shows the API's reason. */
-  const edit = (change: CategoryEdit, done?: Note, moved?: Category[]) =>
+  const edit = (change: CategoryEdit, done?: Note, moved?: (list: Category[]) => Category[]) =>
     editCategories.mutate(
       { edit: change, moved },
       { onSuccess: () => done && setNote(done), onError: (error) => setNote({ text: error.message }) },
@@ -57,14 +61,14 @@ export function CategoriesPage() {
       edit(
         { kind: "move-subcategory", subcategoryId, categoryId: from.categoryId, before: from.before },
         undefined,
-        moveLocally(list, subcategoryId, from.categoryId, from.before),
+        (current) => moveLocally(current, subcategoryId, from.categoryId, from.before),
       );
     };
     const done = from.categoryId === categoryId ? undefined : { text: `${found.subcategory.name} moved to ${target.name}`, undo };
     edit(
       { kind: "move-subcategory", subcategoryId, categoryId, before },
       done,
-      moveLocally(list, subcategoryId, categoryId, before),
+      (current) => moveLocally(current, subcategoryId, categoryId, before),
     );
   };
 
@@ -87,16 +91,19 @@ export function CategoriesPage() {
         : target.kind === "subcategory"
           ? { kind: "rename-subcategory", subcategoryId: target.id, name }
           : { kind: "add-subcategory", categoryId: target.categoryId, name };
+    // Another field may have been opened while this one saved; that one is left open.
+    const still = (current: Editing | null) => current !== null && fieldOf(current) === fieldOf(target);
     editCategories.mutateAsync({ edit: change }).then(
-      () => setEditing(null),
-      (error: Error) => setEditing({ ...target, error: error.message }),
+      () => setEditing((current) => (still(current) ? null : current)),
+      (error: Error) => setEditing((current) => (still(current) ? { ...target, error: error.message } : current)),
     );
   };
 
   const addCategory = (inSpending: boolean, name: string) => {
+    const still = (current: typeof adding) => current?.inSpending === inSpending;
     editCategories.mutateAsync({ edit: { kind: "add-category", name, inSpending } }).then(
-      () => setAdding(null),
-      (error: Error) => setAdding({ inSpending, error: error.message }),
+      () => setAdding((current) => (still(current) ? null : current)),
+      (error: Error) => setAdding((current) => (still(current) ? { inSpending, error: error.message } : current)),
     );
   };
 
@@ -106,13 +113,7 @@ export function CategoriesPage() {
     {
       text: "Remove…",
       danger: true,
-      onSelect: () =>
-        category.subcategories.length
-          ? setOpened({ kind: "remove-category", categoryId: category.category_id })
-          : edit(
-              { kind: "remove-category", categoryId: category.category_id, moveTo: null },
-              { text: `${category.name} removed` },
-            ),
+      onSelect: () => setOpened({ kind: "remove-category", categoryId: category.category_id }),
     },
   ];
 
@@ -123,10 +124,7 @@ export function CategoriesPage() {
     {
       text: "Remove…",
       danger: true,
-      onSelect: () =>
-        carried(sub) || sub.entry_types.length
-          ? setOpened({ kind: "remove", subcategoryId: sub.subcategory_id })
-          : removeSubcategory(sub, null, false),
+      onSelect: () => setOpened({ kind: "remove", subcategoryId: sub.subcategory_id }),
     },
   ];
 
@@ -246,7 +244,7 @@ export function CategoriesPage() {
             const into = list.find((category) => category.category_id === moveTo)?.name;
             edit(
               { kind: "remove-category", categoryId: openedCategory.category_id, moveTo },
-              { text: `${openedCategory.name} removed; its subcategories moved to ${into}` },
+              { text: into ? `${openedCategory.name} removed; its subcategories moved to ${into}` : `${openedCategory.name} removed` },
             );
           }}
           onClose={() => setOpened(null)}

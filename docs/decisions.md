@@ -744,11 +744,13 @@ Uncategorised deletes its confirmations and rules, so its entries return to the 
 subcategory an entry type is set to can only go into another. A category is removed with its
 subcategories moved to another. Entry types are set to subcategories by id, in
 `core.type_subcategory`, seeded from `TYPE_SUBCATEGORIES`. Names stay unique per household
-(D-052). A move can be undone from its note; a merge or removal can't, and its sheet says how
-many entries and rules go.
+(D-052). A move can be undone from its note; a merge or removal can't, so every one, even of
+an empty subcategory, opens a sheet: picking a destination only selects it, and the one button
+says what will happen ("Remove Pets · 12 entries move to Leisure").
 **Over:** type suggestions found by starter name (renaming Taxes lost them, and kept tax lines
 out of the backlog too); a removal that keeps confirmations on a hidden subcategory; undo for
-merges and removals (needs the removed rows kept somewhere); spending decided by category name.
+merges and removals (needs the removed rows kept somewhere); a second "are you sure" after the
+pick; spending decided by category name.
 **Why:** the list has to fit how we think about money without any entry silently losing its
 subcategory. A blind pick merged elsewhere is still the member's answer under the new list, so
 it stays in the gold set (D-050).
