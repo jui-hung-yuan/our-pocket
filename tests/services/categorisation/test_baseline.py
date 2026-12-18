@@ -113,7 +113,7 @@ def test_a_mixed_counterparty_gets_nothing_from_memory(entry, confirmed):
     assert suggest(entry("PayPal Europe"), [], memory, mixed={"paypal europe"}) is None
 
 
-def test_a_rule_on_a_mixed_counterparty_is_middle_at_most(entry):
+def test_a_rule_on_a_mixed_counterparty_never_looks_right(entry):
     vodafone = Rule("vodafone", INTERNET, 5)
     paypal = entry("PayPal Europe", "1043 Vodafone GmbH")
     suggestion = suggest(paypal, [vodafone], NO_MEMORY, mixed={"paypal europe"})

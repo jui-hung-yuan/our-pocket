@@ -153,7 +153,7 @@ def test_a_month_shows_what_was_confirmed_in_it(ledger, entry_ids, subcategory):
         assert entries[second].confirmed_subcategory_id is None
 
 
-def test_a_changed_pick_keeps_how_it_was_stored(ledger, entry_ids, subcategory):
+def test_a_changed_pick_keeps_its_blind_flag(ledger, entry_ids, subcategory):
     service = BacklogService(ledger)
     first, second = entry_ids(GROCER)[:2]
     groceries, delivery = subcategory("Groceries"), subcategory("Delivery")
