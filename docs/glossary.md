@@ -61,13 +61,16 @@ code ([D-040](decisions.md#d-040-one-glossary-parser-batch-and-schema)).
 | Term | Means | In code |
 |---|---|---|
 | category | A group of subcategories (Food, Housing…), from a list we manage. Follows from the subcategory; never set on an entry | `category`, `CategoryService` |
+| in spending | Whether spending counts a category's entries; Income, Transfers and Investments aren't (D-041) | `category.in_spending` |
+| merge | Fold one subcategory into another: its confirmations, rules and entry types move there, then it is removed ([D-058](decisions.md#d-058-members-edit-the-category-list-a-merge-or-removal-takes-entries-along)) | `remove_subcategory(…, move_to=)` |
+| remove | Take a subcategory off the list; its entries go to another subcategory, or uncategorised (U17). A category is removed with its subcategories moved to another | `remove_subcategory`, `remove_category` |
 | subcategory | What an entry is set to (Food › Groceries). Names are unique in a household; a typed name becomes its id at the edge (D-052). No subcategory: uncategorised | `subcategory` |
 | confirm | A member sets an entry's subcategory, e.g. "Frischmarkt, 12 Nov" → Groceries. Not "label" | `ConfirmationService.confirm`, `confirmation` |
 | blind | A confirmation made with no suggestion on screen, e.g. a row in a CSV exported without suggestions | `confirmation.blind` |
 | gold set | The blind confirmations: the answers the benchmark scores against | `ConfirmationService.confirmed(blind=True)` |
 | suggestion | A subcategory offered for an unconfirmed entry, with its source and confidence, e.g. Groceries · rule · high | `Suggestion`, `SuggestionService` |
 | source | Where a suggestion came from: `type`, `rule` or `memory` (later `llm`, `knn`), tried in that order | `Suggestion.source` |
-| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy; `tax` → Admin & fees › Taxes (D-057) | `TYPE_SUBCATEGORIES` |
+| type suggestion | A subcategory that follows from the entry type alone, e.g. `space_transfer_out` → Transfers › Between own accounts / spaces; `buy` → Investments › Buy; `tax` → Admin & fees › Taxes (D-057) | `type_subcategory`, seeded from `TYPE_SUBCATEGORIES` (D-058) |
 | rule | A word → a subcategory that a member accepted, e.g. `frischmarkt` → Groceries; it suggests for every unconfirmed entry whose counterparty name or payment reference contains the word | `category_rule`, `RuleService` |
 | rule proposal | A rule the app offers from confirmed entries, e.g. "frischmarkt → Groceries · 32 of 33"; applied only once accepted | `RuleProposal`, `propose_rules` |
 | counterparty memory | Suggests the subcategory most often confirmed for the same counterparty name (case ignored), e.g. "Stadtwerke Nord" confirmed 12 of 12 as Utilities → Utilities, high. "Stadtwerke Nord GmbH" is another name | `CounterpartyMemory` |

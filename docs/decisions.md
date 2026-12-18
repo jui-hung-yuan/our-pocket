@@ -731,3 +731,25 @@ type-set entries they never reach the backlog and are left out of the benchmark 
 from it, and every interest payment brings two); a rule on a word (there is no word).
 **Why:** the type already says what they are; a member's time goes to entries only a person
 can place.
+
+### D-058: Members edit the category list; a merge or removal takes entries along
+*2026-12-18*
+
+**Chose:** a Categories screen (U15, U17), built to the approved mockup: a card per category
+in two sections, Spending and Not in spending (`category.in_spending`, chosen when a category
+is added). Categories are added, renamed and removed; subcategories added, renamed, moved
+(menu or drag), merged and removed. A merge, or a removal into another subcategory, moves its
+confirmations (each keeping its blind flag), rules and entry types there; a removal to
+Uncategorised deletes its confirmations and rules, so its entries return to the backlog. A
+subcategory an entry type is set to can only go into another. A category is removed with its
+subcategories moved to another. Entry types are set to subcategories by id, in
+`core.type_subcategory`, seeded from `TYPE_SUBCATEGORIES`. Names stay unique per household
+(D-052). A move can be undone from its note; a merge or removal can't, and its sheet says how
+many entries and rules go.
+**Over:** type suggestions found by starter name (renaming Taxes lost them, and kept tax lines
+out of the backlog too); a removal that keeps confirmations on a hidden subcategory; undo for
+merges and removals (needs the removed rows kept somewhere); spending decided by category name.
+**Why:** the list has to fit how we think about money without any entry silently losing its
+subcategory. A blind pick merged elsewhere is still the member's answer under the new list, so
+it stays in the gold set (D-050).
+
