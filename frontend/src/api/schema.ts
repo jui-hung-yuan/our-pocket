@@ -205,7 +205,77 @@ export interface paths {
          */
         get: operations["read_categories_api_categories_get"];
         put?: never;
+        /**
+         * Add Category
+         * @description An empty category after the others. 409 for a name in use; 422 for a blank one or
+         *     before the starter list is seeded.
+         */
+        post: operations["add_category_api_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/starter-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Starter List
+         * @description Add the starter list's categories and subcategories that don't exist yet (D-041).
+         */
+        post: operations["add_starter_list_api_categories_starter_list_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
+        /**
+         * Remove Category
+         * @description Its subcategories, with their entries, move to category `move_to`; 422 without one
+         *     when it has any.
+         */
+        delete: operations["remove_category_api_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Category
+         * @description 409 for a name another category has.
+         */
+        patch: operations["rename_category_api_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/categories/{category_id}/subcategories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Subcategory
+         * @description A subcategory at the end of the category. 409 for a name any subcategory has.
+         */
+        post: operations["add_subcategory_api_categories__category_id__subcategories_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -268,6 +338,51 @@ export interface paths {
         get: operations["read_positions_api_ledger_positions_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/subcategories/{subcategory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Subcategory
+         * @description With `move_to`, a merge: its confirmations, rules and entry types go there. Without,
+         *     its entries are left uncategorised; 422 when an entry type is set to it.
+         */
+        delete: operations["remove_subcategory_api_subcategories__subcategory_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Subcategory
+         * @description Its entries, rules and entry types keep it. 409 for a name another subcategory has.
+         */
+        patch: operations["rename_subcategory_api_subcategories__subcategory_id__patch"];
+        trace?: never;
+    };
+    "/api/subcategories/{subcategory_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Subcategory
+         * @description Into a category, before subcategory `before` or last; its entries follow.
+         */
+        post: operations["move_subcategory_api_subcategories__subcategory_id__move_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -409,6 +524,8 @@ export interface components {
         CategoryResponse: {
             /** Category Id */
             category_id: number;
+            /** In Spending */
+            in_spending: boolean;
             /** Name */
             name: string;
             /** Subcategories */
@@ -458,6 +575,11 @@ export interface components {
             mixed: boolean;
             /** Name */
             name: string;
+        };
+        /** CreatedResponse */
+        CreatedResponse: {
+            /** Id */
+            id: number;
         };
         /** EntryPickRequest */
         EntryPickRequest: {
@@ -530,6 +652,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** MoveSubcategoryRequest */
+        MoveSubcategoryRequest: {
+            /** Before */
+            before?: number | null;
+            /** Category Id */
+            category_id: number;
+        };
+        /** NameRequest */
+        NameRequest: {
+            /** Name */
+            name: string;
+        };
+        /** NewCategoryRequest */
+        NewCategoryRequest: {
+            /**
+             * In Spending
+             * @default true
+             */
+            in_spending: boolean;
+            /** Name */
+            name: string;
+        };
         /** PickRequest */
         PickRequest: {
             /** Staged Row Id */
@@ -587,8 +731,14 @@ export interface components {
         };
         /** SubcategoryResponse */
         SubcategoryResponse: {
+            /** Entries */
+            entries: number;
+            /** Entry Types */
+            entry_types: string[];
             /** Name */
             name: string;
+            /** Rules */
+            rules: number;
             /** Subcategory Id */
             subcategory_id: number;
         };
@@ -938,6 +1088,156 @@ export interface operations {
             };
         };
     };
+    add_category_api_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_starter_list_api_categories_starter_list_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_category_api_categories__category_id__delete: {
+        parameters: {
+            query?: {
+                move_to?: number | null;
+            };
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_category_api_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_subcategory_api_categories__category_id__subcategories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_mixed_api_counterparties_mixed_put: {
         parameters: {
             query?: never;
@@ -1019,6 +1319,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PositionResponse"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_subcategory_api_subcategories__subcategory_id__delete: {
+        parameters: {
+            query?: {
+                move_to?: number | null;
+            };
+            header?: never;
+            path: {
+                subcategory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_subcategory_api_subcategories__subcategory_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subcategory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_subcategory_api_subcategories__subcategory_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subcategory_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveSubcategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
