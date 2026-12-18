@@ -16,6 +16,7 @@ export type Suggestion = Schemas["SuggestionResponse"];
 export type Pick = Schemas["PickRequest"];
 export type CommitOutcome = Schemas["CommitResponse"];
 export type Category = Schemas["CategoryResponse"];
+export type Subcategory = Schemas["SubcategoryResponse"];
 export type BacklogMonth = Schemas["BacklogMonthResponse"];
 export type MonthBacklog = Schemas["MonthBacklogResponse"];
 export type CounterpartyGroup = Schemas["CounterpartyGroupResponse"];
@@ -39,8 +40,12 @@ function getJson<T>(path: string): Promise<T> {
   return send(path);
 }
 
+function sendJson<T>(method: "POST" | "PUT" | "PATCH", path: string, body: unknown): Promise<T> {
+  return send(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
 function postJson<T>(path: string, body: unknown): Promise<T> {
-  return send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return sendJson("POST", path, body);
 }
 
 export function fetchFreshness(): Promise<AccountFreshness[]> {
@@ -69,6 +74,44 @@ export function fetchNetWorthByAccount(): Promise<AccountNetWorth[]> {
 
 export function fetchCategories(): Promise<Category[]> {
   return getJson("/api/categories");
+}
+
+/** One change to the category list (D-058). A remove with `moveTo` null leaves a
+ * subcategory's entries uncategorised; a merge is a remove with `moveTo` set. */
+export type CategoryEdit =
+  | { kind: "add-starter-list" }
+  | { kind: "add-category"; name: string; inSpending: boolean }
+  | { kind: "rename-category"; categoryId: number; name: string }
+  | { kind: "remove-category"; categoryId: number; moveTo: number | null }
+  | { kind: "add-subcategory"; categoryId: number; name: string }
+  | { kind: "rename-subcategory"; subcategoryId: number; name: string }
+  | { kind: "move-subcategory"; subcategoryId: number; categoryId: number; before: number | null }
+  | { kind: "remove-subcategory"; subcategoryId: number; moveTo: number | null };
+
+const moveTo = (id: number | null) => (id === null ? "" : `?move_to=${id}`);
+
+export function editCategories(edit: CategoryEdit): Promise<unknown> {
+  switch (edit.kind) {
+    case "add-starter-list":
+      return send("/api/categories/starter-list", { method: "POST" });
+    case "add-category":
+      return postJson("/api/categories", { name: edit.name, in_spending: edit.inSpending });
+    case "rename-category":
+      return sendJson("PATCH", `/api/categories/${edit.categoryId}`, { name: edit.name });
+    case "remove-category":
+      return send(`/api/categories/${edit.categoryId}${moveTo(edit.moveTo)}`, { method: "DELETE" });
+    case "add-subcategory":
+      return postJson(`/api/categories/${edit.categoryId}/subcategories`, { name: edit.name });
+    case "rename-subcategory":
+      return sendJson("PATCH", `/api/subcategories/${edit.subcategoryId}`, { name: edit.name });
+    case "move-subcategory":
+      return postJson(`/api/subcategories/${edit.subcategoryId}/move`, {
+        category_id: edit.categoryId,
+        before: edit.before,
+      });
+    case "remove-subcategory":
+      return send(`/api/subcategories/${edit.subcategoryId}${moveTo(edit.moveTo)}`, { method: "DELETE" });
+  }
 }
 
 /** Stage an export into an account; a refused file comes back rejected, with its reason. */
@@ -106,9 +149,5 @@ export function confirmEntries(picks: EntryPick[]): Promise<{ confirmed: number 
 
 /** Mark a counterparty mixed, or take the mark off (D-056). */
 export function markMixed(counterpartyName: string, mixed: boolean): Promise<void> {
-  return send("/api/counterparties/mixed", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ counterparty_name: counterpartyName, mixed }),
-  });
+  return sendJson("PUT", "/api/counterparties/mixed", { counterparty_name: counterpartyName, mixed });
 }

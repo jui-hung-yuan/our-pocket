@@ -1,5 +1,5 @@
 // A row's or a screen's actions behind one handle (design.md rule 6).
-import { useEffect, useRef, useState } from "react";
+import { type ButtonHTMLAttributes, useEffect, useRef, useState } from "react";
 
 import { Icon } from "./Icon";
 
@@ -7,8 +7,17 @@ const BURGER = "M4 7h16M4 12h16M4 17h16";
 
 export type MenuItem = { text: string; onSelect?: () => void; danger?: boolean };
 
+type MenuProps = {
+  label: string;
+  items: MenuItem[];
+  /** A row's handle sits at its left and opens rightwards; a screen's sits at its right. */
+  side?: "left" | "right";
+  /** Extra handlers for the handle, e.g. to drag the row by it. */
+  handle?: ButtonHTMLAttributes<HTMLButtonElement>;
+};
+
 /** Items without `onSelect` are read-only lines (a fact about the thing, not an action). */
-export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+export function Menu({ label, items, side = "right", handle }: MenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -25,18 +34,24 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   return (
     <div ref={ref} className="relative">
       <button
+        {...handle}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="grid size-10 place-items-center rounded-xl bg-card text-muted-foreground hover:text-foreground"
+        className={
+          (side === "right"
+            ? "grid size-10 place-items-center rounded-xl bg-card text-muted-foreground hover:text-foreground "
+            : "grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground ") +
+          (handle?.className ?? "")
+        }
       >
         <Icon path={BURGER} />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-1 min-w-[220px] rounded-xl bg-card p-1 shadow-[0_8px_28px_rgba(18,22,28,.16)]"
+          className={`absolute top-full ${side === "right" ? "right-0" : "left-0"} z-30 mt-1 min-w-[220px] rounded-xl bg-card p-1 shadow-[0_8px_28px_rgba(18,22,28,.16)]`}
         >
           {items.map(({ text, onSelect, danger }) =>
             onSelect ? (
