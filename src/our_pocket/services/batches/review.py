@@ -22,13 +22,12 @@ from our_pocket.db.schema import (
     staged_row,
 )
 from our_pocket.etl.load import BatchNotFound, BatchStore
-from our_pocket.services.categories import CategoryService
+from our_pocket.services.categories import TYPE_SUBCATEGORIES, CategoryService
 from our_pocket.services.categorisation import (
     ConfirmationRow,
     ConfirmationService,
     SuggestionService,
 )
-from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
 from our_pocket.services.categorisation.blind_sample import is_shown_blind
 from our_pocket.services.categorisation.models import Entry, Suggestion
 

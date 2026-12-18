@@ -244,11 +244,10 @@ def cmd_categories_seed(args: argparse.Namespace) -> None:
 def cmd_categories_show(args: argparse.Namespace) -> None:
     with get_engine().connect() as conn:
         tree = CategoryService(conn).tree(args.household)
-        counts = Counter(c.subcategory_id for c in ConfirmationService(conn).confirmed())
     for node in tree:
         print(node.name)
         for child in node.subcategories:
-            print(f"  {child.name:<34}{counts[child.subcategory_id]:>6}")
+            print(f"  {child.name:<34}{child.entries:>6}")
 
 
 def cmd_confirm_export(args: argparse.Namespace) -> None:

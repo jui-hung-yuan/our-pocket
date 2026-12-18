@@ -46,6 +46,7 @@ def test_tables_live_in_their_layer_schema(conn):
         "ledger_entry": "core",
         "category": "core",
         "subcategory": "core",
+        "type_subcategory": "core",
         "confirmation": "core",
         "category_rule": "core",
         "mixed_counterparty": "core",

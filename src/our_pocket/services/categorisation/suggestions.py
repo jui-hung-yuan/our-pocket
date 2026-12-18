@@ -10,9 +10,9 @@ from our_pocket.db.schema import (
     category_rule,
     household,
     ledger_entry,
-    subcategory,
+    type_subcategory,
 )
-from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES, suggest
+from our_pocket.services.categorisation.baseline import suggest
 from our_pocket.services.categorisation.confirmations import ConfirmationService
 from our_pocket.services.categorisation.counterparty_memory import CounterpartyMemory
 from our_pocket.services.categorisation.entry_words import words
@@ -61,20 +61,15 @@ class SuggestionService:
         }
 
     def type_subcategories(self) -> dict[str, int]:
-        """Entry type → subcategory id, for the starter-list names in TYPE_SUBCATEGORIES that
-        exist; a type whose subcategory was renamed or never seeded gets no suggestion."""
-        rows = self.conn.execute(
-            select(subcategory.c.name, subcategory.c.id)
-            .join(household, household.c.id == subcategory.c.household_id)
-            .where(
-                household.c.name == self.household_name,
-                subcategory.c.name.in_(set(TYPE_SUBCATEGORIES.values())),
-            )
+        """Entry type → the subcategory id it is set to, kept by id so a renamed or merged
+        subcategory keeps it (D-058); a type not set gets no type suggestion."""
+        return dict(
+            self.conn.execute(
+                select(type_subcategory.c.entry_type, type_subcategory.c.subcategory_id)
+                .join(household, household.c.id == type_subcategory.c.household_id)
+                .where(household.c.name == self.household_name)
+            ).all()
         )
-        ids = {name: subcategory_id for name, subcategory_id in rows}
-        return {
-            entry_type: ids[name] for entry_type, name in TYPE_SUBCATEGORIES.items() if name in ids
-        }
 
 
 def accepted_rules(conn: Connection, confirmed: Collection[ConfirmedEntry]) -> list[Rule]:

@@ -10,7 +10,7 @@ from sqlalchemy import ColumnElement, Connection, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from our_pocket.db.schema import account, category_rule, confirmation, ledger_entry, subcategory
-from our_pocket.services.categorisation.baseline import TYPE_SUBCATEGORIES
+from our_pocket.services.categories import TYPE_SUBCATEGORIES
 from our_pocket.services.categorisation.entry_words import words
 from our_pocket.services.categorisation.models import ConfirmedEntry, Entry
 from our_pocket.services.categorisation.rule_proposals import RuleProposal, propose_rules
