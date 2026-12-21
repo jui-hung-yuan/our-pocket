@@ -43,7 +43,7 @@ function Tabs({ screen, staleCount }: { screen: Screen; staleCount: number }) {
         aria-current={active ? "page" : undefined}
         onClick={() => hash && goTo(hash)}
         className={
-          "relative flex flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[12px] font-medium whitespace-nowrap disabled:opacity-40 lg:flex-row lg:gap-2 lg:px-4 lg:py-2 lg:text-[14px] " +
+          "relative flex flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-[12px] font-medium whitespace-nowrap disabled:opacity-40 lg:flex-row lg:gap-2 lg:px-4 lg:py-2 lg:text-[14px] " +
           (active ? "text-primary lg:bg-card" : "text-muted-foreground hover:enabled:text-foreground")
         }
       >
@@ -87,7 +87,7 @@ export default function App() {
       </main>
       <nav
         aria-label="Screens"
-        className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(12px,env(safe-area-inset-bottom,0px))] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(12px,env(safe-area-inset-bottom,0px))] lg:hidden"
       >
         <div className="mx-auto flex max-w-[480px] justify-around rounded-[28px] bg-card p-1.5 shadow-[0_6px_24px_rgba(18,22,28,.12)]">
           <Tabs screen={screen} staleCount={staleCount} />

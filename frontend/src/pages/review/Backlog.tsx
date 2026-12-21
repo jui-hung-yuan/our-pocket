@@ -76,7 +76,7 @@ function AcceptButton({ onClick }: { onClick: () => void }) {
         event.stopPropagation();
         onClick();
       }}
-      className="rounded-full bg-primary px-2.5 py-0.5 text-[13px] font-semibold text-white"
+      className="rounded-full bg-primary px-2.5 py-1 text-[13px] font-semibold text-white"
     >
       Confirm
     </button>
@@ -170,7 +170,7 @@ function GroupRow({ group, names, onPickAll, onPick, onConfirm, onEditMixed }: G
                   event.stopPropagation();
                   onEditMixed();
                 }}
-                className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-medium"
+                className="rounded-full bg-secondary px-2.5 py-1 text-[13px] font-medium"
               >
                 Mixed · pick each
               </button>
@@ -239,7 +239,7 @@ function SectionList({ title, groups, openAtFirst, action, names, onPick, onConf
   return (
     <section className="grid gap-2">
       <div className="flex items-center justify-between gap-3 px-1">
-        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 font-semibold">
+        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 items-center gap-2 font-semibold">
           <Icon
             path={CHEVRON}
             className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}

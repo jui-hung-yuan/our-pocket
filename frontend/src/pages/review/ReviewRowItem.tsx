@@ -80,7 +80,7 @@ export function ReviewRowItem({ row, decisions, names, onOpen, onPick, onAccept 
                   event.stopPropagation();
                   onAccept(true);
                 }}
-                className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-semibold"
+                className="rounded-full bg-secondary px-2.5 py-1 text-[13px] font-semibold"
               >
                 Accept
               </button>
