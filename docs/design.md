@@ -60,6 +60,19 @@ Amounts in US style: `€1,234.56`, `−€48.37`, `+12.5%`. Raw values from an 
 6. A row's actions sit behind one handle (≡): tap it for a menu, drag it to move the row. No
    rows of buttons.
 
+## Phone
+
+Every screen works at 320, 375, 393 and 430px wide and at 852×393 (landscape). The
+`phone-checker` agent checks these in WebKit with iPhone emulation ([D-059](decisions.md#d-059-phone-checks-in-emulated-webkit-not-a-resized-chrome-window)).
+
+1. No horizontal scroll at 320px ([WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)).
+2. Tap targets at least 44×44px, never below 24×24 ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)).
+3. Nothing works only on hover.
+4. Inputs have 16px text or more, or iOS zooms in on focus.
+5. Fixed bars clear the notch and home indicator (`env(safe-area-inset-*)`).
+6. Full-height layouts use `dvh`, not `vh`: Safari's toolbar changes the height.
+7. Numbers neither wrap nor clip; a long amount shrinks its row's text, not the number.
+
 ## Approved screens
 
 Net worth, Categories, Review (2026-12-06); Spending, Imports (2026-12-08). A new screen is

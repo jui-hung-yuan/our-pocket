@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "playwright-phone": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.86",
+        "--browser",
+        "webkit",
+        "--device",
+        "iPhone 15",
+        "--headless",
+        "--isolated",
+        "--allowed-origins",
+        "http://localhost:5173",
+        "--output-dir",
+        ".playwright-mcp"
+      ]
+    }
+  }
+}
