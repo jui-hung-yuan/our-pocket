@@ -66,7 +66,8 @@ Every screen works at 320, 375, 393 and 430px wide and at 852×393 (landscape). 
 `phone-checker` agent checks these in WebKit with iPhone emulation ([D-059](decisions.md#d-059-phone-checks-in-emulated-webkit-not-a-resized-chrome-window)).
 
 1. No horizontal scroll at 320px ([WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)).
-2. Tap targets at least 44×44px, never below 24×24 ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)).
+2. Tap targets at least 24×24px, links inside a sentence excepted ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html));
+   aim for 44×44 ([Apple](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 3. Nothing works only on hover.
 4. Inputs have 16px text or more, or iOS zooms in on focus.
 5. Fixed bars clear the notch and home indicator (`env(safe-area-inset-*)`).

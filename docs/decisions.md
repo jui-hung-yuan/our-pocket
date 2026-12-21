@@ -760,10 +760,15 @@ it stays in the gold set (D-050).
 
 **Chose:** a `phone-checker` agent on the Playwright MCP server (`.mcp.json`, pinned), running
 headless WebKit with iPhone 15 emulation: touch, 3× pixels, a mobile user agent and Safari's
-engine. It resizes the viewport through [design.md](design.md#phone)'s widths and reports each
-phone rule as OK or Wrong. `frontend-checker` keeps the desktop check in Chrome.
+engine; `make phone-browser` installs WebKit once per machine. It resizes the viewport through
+[design.md](design.md#phone)'s widths and reports each phone rule as OK or Wrong, from measured
+values and style-rule text, never by eye. `frontend-checker` keeps the desktop check in Chrome.
+Both run only against `make app-demo`: a `pocket_demo` database rebuilt from `data/synthetic/`
+on every start, whose `… Demo` account names they check before anything else.
 **Over:** resizing the person's Chrome window (desktop engine, no touch, and macOS won't make it
 narrower than about 500px); the iOS Simulator (needs Xcode, and an agent can't tap in it).
 **Why:** the app is opened on phones, so the check should run Safari's engine at real phone widths
 against fixed rules, not judge by eye. An isolated headless browser also keeps the agent out of
-the person's own tabs and sign-ins.
+the person's own tabs and sign-ins. "Read-only" is an instruction, not a lock: an agent that can
+tap and run scripts can change data. A throwaway demo database makes that harmless, and keeps
+real names and amounts out of screenshots.

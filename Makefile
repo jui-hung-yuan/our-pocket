@@ -1,9 +1,11 @@
-.PHONY: check lint typecheck guard boundaries migrations test frontend api-types fmt hooks db migrate reset-db synthetic demo app
+.PHONY: check lint typecheck guard boundaries migrations test frontend api-types fmt hooks db migrate reset-db synthetic demo app app-demo phone-browser
 
 # Where `make migrations` and pytest run. Both drop and recreate tables here,
 # so this must never point at the database holding your real data.
 TEST_DATABASE_URL ?= postgresql+psycopg://pocket:pocket@localhost:5432/pocket_test
 export TEST_DATABASE_URL
+# The app with synthetic data only, for the browser agents (D-059); rebuilt by every make app-demo.
+DEMO_DATABASE_URL ?= postgresql+psycopg://pocket:pocket@localhost:5432/pocket_demo
 
 ## --- the one command: everything CI runs on every push ------------------------------
 check: lint typecheck guard boundaries frontend migrations test  ## run all checks
@@ -70,6 +72,19 @@ app: frontend/node_modules  ## the React app on http://localhost:5173, its API o
 	uv run uvicorn our_pocket.interfaces.api.app:create_app --factory --port 8000 --reload & \
 	(cd frontend && npm run dev) & \
 	wait
+
+app-demo: frontend/node_modules  ## make app on a fresh pocket_demo database with synthetic data only; for agents
+	@! lsof -iTCP:5173 -iTCP:8000 -sTCP:LISTEN -t >/dev/null || \
+		(echo "ports 5173/8000 are in use: stop make app first" && false)
+	docker compose exec -T db psql -U pocket -d pocket -v ON_ERROR_STOP=1 \
+		-c "DROP DATABASE IF EXISTS pocket_demo WITH (FORCE)" -c "CREATE DATABASE pocket_demo OWNER pocket"
+	DATABASE_URL=$(DEMO_DATABASE_URL) uv run alembic upgrade head
+	DATABASE_URL=$(DEMO_DATABASE_URL) uv run python scripts/seed_demo.py
+	DATABASE_URL=$(DEMO_DATABASE_URL) $(MAKE) app
+
+# The Playwright version bundled with @playwright/mcp in .mcp.json: the two must move together.
+phone-browser:  ## once per machine: the WebKit build phone-checker runs (D-059)
+	npx -y playwright@1.66.0-alpha-2026-11-18 install webkit
 
 synthetic:  ## regenerate every committed file under data/synthetic/
 	uv run our-pocket synth fixtures
