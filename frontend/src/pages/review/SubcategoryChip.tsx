@@ -11,7 +11,7 @@ export function SubcategoryChip({ subcategory, prompt = "Pick a subcategory", on
         onClick();
       }}
       className={
-        "inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-0.5 text-[13px] font-medium " +
+        "inline-flex max-w-full items-center gap-1 truncate rounded-full px-2.5 py-1 text-[13px] font-medium " +
         (subcategory
           ? "bg-secondary text-foreground hover:bg-[#e3e8ef]"
           : "bg-[color-mix(in_srgb,var(--warning)_14%,transparent)] text-warning")

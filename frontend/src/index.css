@@ -36,6 +36,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Under 16px, iOS zooms in when a field gets focus. */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }

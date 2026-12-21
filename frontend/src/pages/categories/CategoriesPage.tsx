@@ -130,7 +130,7 @@ export function CategoriesPage() {
 
   if (list.length === 0) {
     return (
-      <div className="grid gap-3 px-1 pt-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-1 pt-2">
         <p className="text-muted-foreground">No categories yet.</p>
         <button
           onClick={() => edit({ kind: "add-starter-list" })}
@@ -158,9 +158,9 @@ export function CategoriesPage() {
       </div>
 
       {sections(list).map((section) => (
-        <div key={section.title} className="grid gap-3">
+        <div key={section.title} className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <div className="label px-1">{section.title}</div>
-          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2 lg:items-start">
             {section.categories.map((category) => (
               <CategoryCard
                 key={category.category_id}
