@@ -39,3 +39,6 @@ frontend/openapi.json
 .DS_Store
 .idea/
 .vscode/
+
+# --- Agent browser output: screenshots of the test database (D-059) -----------
+.playwright-mcp/
